@@ -1,0 +1,30 @@
+{
+  "id": "CASE-002",
+  "title": "The Blackwood Manor Disappearance",
+  "subtitle": "Synthetic Sample Dossier",
+  "difficulty": "High",
+  "status": "Active",
+  "description": "Sanitized synthetic dataset for local testing of evidence extraction, timeline alignment, and contradiction detection.",
+  "sample_evidence": [
+    {
+      "id": "EV-011",
+      "file_name": "North_Archive_Badge_Log.csv",
+      "file_type": "CSV",
+      "source_category": "CSV Access Log",
+      "verification_status": "Verified",
+      "summary": "Badge 409 accessed North Archive door at 21:08 UTC.",
+      "suspect": "Julian Mercer",
+      "location": "North Archive"
+    },
+    {
+      "id": "EV-029",
+      "file_name": "Julian_Mercer_Interview.txt",
+      "file_type": "TXT",
+      "source_category": "Witness Interview",
+      "verification_status": "Witness Claim",
+      "summary": "Subject states he remained in the Conservatory between 20:55 and 21:30 UTC.",
+      "suspect": "Julian Mercer",
+      "location": "Conservatory"
+    }
+  ]
+}

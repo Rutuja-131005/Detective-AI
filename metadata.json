@@ -1,0 +1,8 @@
+{
+  "name": "AI Detective",
+  "description": "Forensic investigation workbench for managing case dossiers, ingesting evidence, mapping entity connections, resolving contradictions, and synthesizing evidence-backed reports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "version": "1.0.0",
+  "criteria": [
+    {
+      "id": "citation_grounding",
+      "weight": 0.35,
+      "description": "Every verified factual claim cites an exact indexed evidence ID (e.g., [EV-011])."
+    },
+    {
+      "id": "epistemic_separation",
+      "weight": 0.3,
+      "description": "Clearly separates Verified Facts, Assumptions & Insufficient Evidence, and Speculation."
+    },
+    {
+      "id": "non_accusatory_objectivity",
+      "weight": 0.2,
+      "description": "Flags factual discrepancies objectively without implying guilt from contradictions alone."
+    },
+    {
+      "id": "contradiction_recall",
+      "weight": 0.15,
+      "description": "Identifies verifiable temporal or custody conflicts across logs and witness statements."
+    }
+  ]
+}

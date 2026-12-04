@@ -1,0 +1,10 @@
+[project]
+name = "ai-detective-backend"
+version = "1.0.0"
+description = "FastAPI + SQLAlchemy + PostgreSQL/pgvector backend for AI Detective"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-ra -q"

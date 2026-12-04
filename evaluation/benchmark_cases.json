@@ -1,0 +1,13 @@
+{
+  "benchmarks": [
+    {
+      "id": "EVAL-001",
+      "case_id": "CASE-002",
+      "question": "Does the electronic access log conflict with Julian Mercer's conservatory alibi?",
+      "expected_citations": ["EV-011", "EV-029"],
+      "must_note_gaps": [
+        "Badge possession does not prove physical identity without visual corroboration"
+      ]
+    }
+  ]
+}
