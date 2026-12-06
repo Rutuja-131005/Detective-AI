@@ -1,6 +1,59 @@
 {
   "benchmarks": [
     {
+      "id": "EVAL-MYSTERY-01",
+      "case_code": "MYSTERY-01",
+      "dataset_dir": "case_data/cases/case_01_easy_laptop",
+      "answer_key_path": "evaluation/answer_keys/case_01_answer_key.json",
+      "difficulty": "Easy",
+      "questions": [
+        {
+          "question": "Who entered Lab B-204 during the CAM-B2 UPS failover window and which evidence contradicts Rohan Kulkarni's alibi?",
+          "expected_keywords": ["Rohan Kulkarni", "MNT-04", "20:18", "South Gate", "SMS"],
+          "must_note_gaps": []
+        },
+        {
+          "question": "Did Arjun Verma or Kavya Deshmukh have access to Lab B-204 during the theft window?",
+          "expected_keywords": ["Main Library", "18:55", "Room B-110"],
+          "must_note_gaps": []
+        }
+      ]
+    },
+    {
+      "id": "EVAL-MYSTERY-02",
+      "case_code": "MYSTERY-02",
+      "dataset_dir": "case_data/cases/case_02_medium_research_doc",
+      "answer_key_path": "evaluation/answer_keys/case_02_answer_key.json",
+      "difficulty": "Medium",
+      "questions": [
+        {
+          "question": "What evidence breaks Neha Kapoor's Bistro Meridian dinner alibi and links her to the Vault 4F printing?",
+          "expected_keywords": ["Neha Kapoor", "EMP-214", "nkapoor", "42", "Rohit Kapoor"],
+          "must_note_gaps": []
+        },
+        {
+          "question": "Why did CAM-4F show a grey lab coat figure at 19:44 UTC when Devraj Menon logged out at 18:49 UTC?",
+          "expected_keywords": ["+60", "clock", "18:44"],
+          "must_note_gaps": []
+        }
+      ]
+    },
+    {
+      "id": "EVAL-MYSTERY-03",
+      "case_code": "MYSTERY-03",
+      "dataset_dir": "case_data/cases/case_03_hard_prototype",
+      "answer_key_path": "evaluation/answer_keys/case_03_answer_key.json",
+      "difficulty": "Hard",
+      "has_post_report_reinvestigation": true,
+      "questions": [
+        {
+          "question": "What new evidence clears Vikramaditya Sen's Pelican case and reveals who stole the Aeris-7 prototype?",
+          "expected_keywords": ["14.2 kg", "Ananya Krishnan", "EXH-99", "CT-03", "Kabir Bose"],
+          "must_note_gaps": []
+        }
+      ]
+    },
+    {
       "id": "EVAL-001",
       "case_id": "CASE-002",
       "question": "Does the electronic access log conflict with Julian Mercer's conservatory alibi?",

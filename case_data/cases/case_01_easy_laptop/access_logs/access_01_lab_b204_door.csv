@@ -1,0 +1,7 @@
+timestamp_utc,door_id,badge_id,holder_registered,result,notes
+2026-10-14T18:10:02Z,LAB-B204,STU-4418,Rohan Kulkarni,GRANTED,Regular entry
+2026-10-14T19:05:10Z,LAB-B204,PHD-2091,Meera Nair,GRANTED,Verified personal badge
+2026-10-14T19:15:58Z,LAB-B204,STU-4418,Rohan Kulkarni,EXIT,Personal badge exit
+2026-10-14T19:22:05Z,LAB-B204,PHD-2091,Meera Nair,EXIT,Personal badge exit
+2026-10-14T20:18:14Z,LAB-B204,MNT-04,Spare Custodian Card,GRANTED,Opened during CAM-B2 UPS failover window
+2026-10-14T20:21:40Z,REAR-BAY-EXIT,MNT-04,Spare Custodian Card,GRANTED,Rear loading bay door unlatched

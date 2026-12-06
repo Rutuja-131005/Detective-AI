@@ -58,23 +58,40 @@ export interface TimelineEvent {
   dateLabel: string;
   timeLabel: string;
   title: string;
+  description?: string;
   actor: string;
+  peopleInvolved?: string[];
   location: string;
   verification: VerificationStatus;
   evidenceId: string;
+  evidenceIds?: string[];
+  sourceLocations?: string[];
+  occurredAt?: string | null;
+  occurredEndAt?: string | null;
+  originalTimestamp?: string;
+  timezoneName?: string | null;
+  timestampCertainty?: 'exact' | 'approximate' | 'missing' | 'conflicting';
+  orderingUncertain?: boolean;
+  orderingNote?: string;
+  ambiguousWithEventIds?: string[];
   contradictionId?: string;
 }
 
 export interface ContradictionItem {
   id: string;
   suspect: string;
-  status: 'Confirmed' | 'Possible' | 'Resolved';
+  status: 'Potential' | 'Confirmed' | 'Unresolved' | 'Explained' | 'Possible' | 'Resolved';
+  category?: string;
+  severity?: string;
   claimA: string;
   sourceA: string;
   claimB: string;
   sourceB: string;
   explanation: string;
   note: string;
+  safeguardNote?: string;
+  hearsayInvolved?: boolean;
+  detectionMethod?: string;
 }
 
 export interface SuspectProfile {

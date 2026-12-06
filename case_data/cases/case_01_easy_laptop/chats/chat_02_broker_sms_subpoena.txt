@@ -1,0 +1,6 @@
+CARRIER SMS RECOVERY LOG — SUBPOENA REF #SMS-014
+Participant A: +91-98XXX-11204 (Registered to Rohan Kulkarni)
+Participant B: +91-97XXX-88310 (Off-campus hardware broker 'Dev Electronics')
+
+2026-10-14 20:09:45 UTC | Rohan Kulkarni -> Broker: Wait 10 mins at the South Gate service alley—bringing the silver ThinkStation in a padded sleeve, cash only.
+2026-10-14 20:26:12 UTC | Rohan Kulkarni -> Broker: Out the loading bay door now. See you behind the parked white van.

@@ -1,17 +1,32 @@
 import React from 'react';
 import { ContradictionCenterView } from '../components/ContradictionCenterView';
+import { WorkspaceGuard } from '../components/WorkspaceGuard';
 import { useInvestigationWorkspace } from '../hooks/useInvestigationWorkspace';
 
 export const ContradictionsPage: React.FC = () => {
-  const { activeCase, updateContradiction, addContradictions, navigateToScreen } =
-    useInvestigationWorkspace();
+  const {
+    activeCase,
+    dataMode,
+    updateContradiction,
+    addContradictions,
+    refreshActiveCaseDetails,
+    notify,
+    navigateToScreen,
+  } = useInvestigationWorkspace();
 
   return (
-    <ContradictionCenterView
-      activeCase={activeCase}
-      onUpdateContradiction={updateContradiction}
-      onAddContradictions={addContradictions}
-      onNavigate={navigateToScreen}
-    />
+    <WorkspaceGuard pageTitle="Contradiction Center" pageSubtitle="Discrepancy Matrix">
+      {activeCase && (
+        <ContradictionCenterView
+          activeCase={activeCase}
+          dataMode={dataMode}
+          onUpdateContradiction={updateContradiction}
+          onAddContradictions={addContradictions}
+          onRefreshCase={refreshActiveCaseDetails}
+          onNotify={notify}
+          onNavigate={navigateToScreen}
+        />
+      )}
+    </WorkspaceGuard>
   );
 };

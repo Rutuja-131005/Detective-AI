@@ -1,0 +1,32 @@
+[
+  {
+    "name": "Neha Kapoor",
+    "role": "Senior Patent Analyst",
+    "relationship_to_case": "Co-author of Project Helios Annex-C draft; had Vault 4F terminal login",
+    "claimed_alibi": "Dined at Bistro Meridian from 19:45 UTC to 21:00 UTC using corporate card."
+  },
+  {
+    "name": "Devraj Menon",
+    "role": "Lead Battery Chemist",
+    "relationship_to_case": "Principal inventor on Project Helios",
+    "claimed_alibi": "Left R&D Vault 4F at 18:47 UTC after signing prototype checkout with two junior chemists."
+  },
+  {
+    "name": "Priya Iyer",
+    "role": "Visiting IP Counsel",
+    "relationship_to_case": "Reviewed Annex-C earlier in the afternoon before departing for airport",
+    "claimed_alibi": "Left lobby at 18:10 UTC and rode Airport Cab #412 straight to Terminal Hotel."
+  },
+  {
+    "name": "Tarun Malhotra",
+    "role": "Operations Coordinator",
+    "relationship_to_case": "Seen near 4th floor service corridor carrying a thick blue folder",
+    "claimed_alibi": "Delivered sterile HVAC duct blueprints to Wing 2 Facilities Room at 20:30 UTC."
+  },
+  {
+    "name": "Siddharth Rao",
+    "role": "External Patent Consultant",
+    "relationship_to_case": "Previously requested early Annex-C electrolyte ratios over email",
+    "claimed_alibi": "Was out of town in Pune all evening (140 km away), checked into Grand Crest Hotel."
+  }
+]

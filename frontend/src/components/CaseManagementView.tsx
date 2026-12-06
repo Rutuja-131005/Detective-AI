@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import type { CaseDifficulty, CaseStatus, InvestigationCase, ScreenId } from '../types/investigation';
+import { EmptyStatePanel, ErrorBanner } from './StatusFeedback';
 
 interface CaseManagementViewProps {
   cases: InvestigationCase[];
@@ -10,8 +11,8 @@ interface CaseManagementViewProps {
     difficulty: CaseDifficulty;
     description: string;
     status: CaseStatus;
-  }) => void;
-  onDeleteCase: (caseId: string) => void;
+  }) => Promise<unknown> | void;
+  onDeleteCase: (caseId: string) => Promise<void> | void;
   isCreateModalOpen: boolean;
   onOpenCreateModal: (editingCase?: InvestigationCase) => void;
   onCloseCreateModal: () => void;
@@ -32,14 +33,20 @@ export const CaseManagementView: React.FC<CaseManagementViewProps> = ({
   const [statusFilter, setStatusFilter] = useState<'All Statuses' | CaseStatus>('All Statuses');
   const [sortBy, setSortBy] = useState<'updated' | 'difficulty' | 'evidence'>('updated');
   const [deleteTarget, setDeleteTarget] = useState<InvestigationCase | null>(null);
+  const [page, setPage] = useState(1);
+  const pageSize = 9;
 
   const [formTitle, setFormTitle] = useState('');
   const [formDifficulty, setFormDifficulty] = useState<CaseDifficulty>('Medium');
   const [formStatus, setFormStatus] = useState<CaseStatus>('Active');
   const [formDescription, setFormDescription] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   React.useEffect(() => {
     if (isCreateModalOpen) {
+      setFormError(null);
       if (editingCase) {
         setFormTitle(editingCase.title);
         setFormDifficulty(editingCase.difficulty);
@@ -78,17 +85,32 @@ export const CaseManagementView: React.FC<CaseManagementViewProps> = ({
       });
   }, [cases, searchQuery, statusFilter, sortBy]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const totalPages = Math.max(1, Math.ceil(filteredCases.length / pageSize));
+  const pagedCases = filteredCases.slice((page - 1) * pageSize, page * pageSize);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formTitle.trim()) return;
-    onSaveCase({
-      editingId: editingCase?.id,
-      title: formTitle.trim(),
-      difficulty: formDifficulty,
-      status: formStatus,
-      description: formDescription.trim() || 'New forensic investigation dossier.',
-    });
-    onCloseCreateModal();
+    const trimmedTitle = formTitle.trim();
+    if (trimmedTitle.length < 2) {
+      setFormError('Case title must be at least 2 characters.');
+      return;
+    }
+    setFormError(null);
+    setIsSaving(true);
+    try {
+      await onSaveCase({
+        editingId: editingCase?.id,
+        title: trimmedTitle,
+        difficulty: formDifficulty,
+        status: formStatus,
+        description: formDescription.trim() || 'New forensic investigation dossier.',
+      });
+      onCloseCreateModal();
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Unable to save case.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -150,24 +172,28 @@ export const CaseManagementView: React.FC<CaseManagementViewProps> = ({
 
       {/* Case Dossier Cards */}
       {filteredCases.length === 0 ? (
-        <div className="p-10 rounded-sm border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low text-center flex flex-col items-center gap-3">
-          <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            No case dossiers match the current filter.
-          </p>
-          <button
-            type="button"
-            onClick={() => {
+        <EmptyStatePanel
+          icon="folder_open"
+          title={cases.length === 0 ? 'No Cases Created Yet' : 'No Matching Case Dossiers'}
+          description={
+            cases.length === 0
+              ? 'Create your first investigation dossier to upload evidence and track suspects.'
+              : 'Adjust your search or status filter to locate matching dossiers.'
+          }
+          actionLabel={cases.length === 0 ? 'Create New Case' : 'Reset Filters'}
+          onAction={() => {
+            if (cases.length === 0) {
+              onOpenCreateModal();
+            } else {
               setSearchQuery('');
               setStatusFilter('All Statuses');
-            }}
-            className="px-3 py-1.5 rounded-sm border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md hover:border-cyan-accent"
-          >
-            Reset Filters
-          </button>
-        </div>
+            }
+          }}
+        />
       ) : (
-        <section aria-label="Case list" className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md items-stretch">
-          {filteredCases.map((c) => (
+        <>
+          <section aria-label="Case list" className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md items-stretch">
+            {pagedCases.map((c) => (
             <article
               key={c.id}
               className="p-5 rounded-sm bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex flex-col justify-between gap-gutter-md h-full"
@@ -247,6 +273,32 @@ export const CaseManagementView: React.FC<CaseManagementViewProps> = ({
             </article>
           ))}
         </section>
+        {totalPages > 1 && (
+          <div className="flex items-center justify-between pt-2 font-mono text-mono-sm">
+            <span>
+              Page {page} of {totalPages} ({filteredCases.length} cases)
+            </span>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="px-2.5 py-1 rounded-sm border border-light-outline-variant dark:border-dark-outline-variant disabled:opacity-50"
+              >
+                Prev
+              </button>
+              <button
+                type="button"
+                disabled={page >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                className="px-2.5 py-1 rounded-sm border border-light-outline-variant dark:border-dark-outline-variant disabled:opacity-50"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
+        </>
       )}
 
       {/* Create/Edit Modal */}
@@ -269,7 +321,8 @@ export const CaseManagementView: React.FC<CaseManagementViewProps> = ({
                 <span className="material-symbols-outlined text-[18px]">close</span>
               </button>
             </div>
-            <form onSubmit={handleSubmit} className="flex flex-col gap-gutter-sm">
+            {formError && <ErrorBanner message={formError} />}
+            <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-gutter-sm">
               <input
                 type="text"
                 required
@@ -315,9 +368,10 @@ export const CaseManagementView: React.FC<CaseManagementViewProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md"
+                  disabled={isSaving}
+                  className="px-4 py-1.5 rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md disabled:opacity-60"
                 >
-                  Save Case
+                  {isSaving ? 'Saving...' : 'Save Case'}
                 </button>
               </div>
             </form>
@@ -338,11 +392,12 @@ export const CaseManagementView: React.FC<CaseManagementViewProps> = ({
               Confirm Case Deletion
             </h2>
             <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Permanently delete {deleteTarget.id}: {deleteTarget.title}?
+              Archive {deleteTarget.id}: {deleteTarget.title}?
             </p>
             <div className="flex justify-end gap-2">
               <button
                 type="button"
+                disabled={isDeleting}
                 onClick={() => setDeleteTarget(null)}
                 className="px-4 py-1.5 rounded-sm border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md"
               >
@@ -350,13 +405,19 @@ export const CaseManagementView: React.FC<CaseManagementViewProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  onDeleteCase(deleteTarget.id);
-                  setDeleteTarget(null);
+                disabled={isDeleting}
+                onClick={async () => {
+                  setIsDeleting(true);
+                  try {
+                    await onDeleteCase(deleteTarget.id);
+                    setDeleteTarget(null);
+                  } finally {
+                    setIsDeleting(false);
+                  }
                 }}
-                className="px-4 py-1.5 rounded-sm bg-contradiction-container border border-contradiction text-on-contradiction-container font-label text-label-md"
+                className="px-4 py-1.5 rounded-sm bg-contradiction-container border border-contradiction text-on-contradiction-container font-label text-label-md disabled:opacity-60"
               >
-                Delete
+                {isDeleting ? 'Deleting...' : 'Delete'}
               </button>
             </div>
           </div>

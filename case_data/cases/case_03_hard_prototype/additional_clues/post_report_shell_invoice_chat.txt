@@ -1,0 +1,6 @@
+POST-REPORT FORENSIC RECOVERY — ENCRYPTED CLOUD BACKUP & BADGE PROVISIONING AUDIT
+1. Badge Provisioning Log (Logistics Terminal LOG-PC-02): Temporary contractor badge EXH-99 was minted at 13:15 UTC on 2026-11-04 under login 'akrishnan', assigned to a non-existent vendor 'K-Optics Staging'.
+2. Catering Van #3 GPS & Gate Interception: Recovered crate #CT-03 at off-site courier locker revealed Aeris-7 serial #AG-771 wrapped in Catering Crate #CT-03 packing foam, addressed to 'Nexus HoldCo' (registered agent: Kabir Bose).
+3. Recovered Signal Messages & Wire Audit:
+- 2026-11-03 21:40 UTC | Kabir Bose -> Ananya Krishnan: Use temp badge EXH-99, silence Annex C chime during Sunita's keynote, and pack Aeris-7 in Catering Crate CT-03. Transfer $18,500 consulting retainer via Vertex Logistics invoice #VL-409 once Van 3 clears Dock West.
+- 2026-11-04 17:16 UTC | Ananya Krishnan -> Kabir Bose: Prototype is in CT-03, foam decoy left in display case, and tipped security anonymously toward Vikramaditya's Pelican case to buy 48 hours.

@@ -1,0 +1,26 @@
+[
+  {
+    "name": "Rohan Kulkarni",
+    "role": "Graduate Teaching Assistant",
+    "relationship_to_case": "Had spare access duties for Lab B-204 hardware storage",
+    "claimed_alibi": "Left campus at 19:15 UTC and studied alone at his apartment until midnight."
+  },
+  {
+    "name": "Meera Nair",
+    "role": "PhD Researcher",
+    "relationship_to_case": "Shared Workbench 3 next to Asset #QL-09",
+    "claimed_alibi": "Picked up personal SSD from Lab B-204 around 19:05 UTC, walked to Westgate Cafe, joined group video call at 19:30 UTC."
+  },
+  {
+    "name": "Arjun Verma",
+    "role": "Lab Technician",
+    "relationship_to_case": "Maintains lab printers and power backups in Block B",
+    "claimed_alibi": "Finished printer work in Room B-110 at 18:42 UTC and departed via North Gate."
+  },
+  {
+    "name": "Kavya Deshmukh",
+    "role": "Undergraduate Intern",
+    "relationship_to_case": "Complained earlier in Slack about losing GPU allocation on Asset #QL-09",
+    "claimed_alibi": "Studied inside Main Library Reading Hall from 18:55 UTC to 21:15 UTC."
+  }
+]

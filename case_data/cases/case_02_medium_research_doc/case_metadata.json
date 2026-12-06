@@ -1,0 +1,9 @@
+{
+  "case_code": "MYSTERY-02",
+  "title": "Case 02: The Missing Helios Battery Patent Dossier",
+  "difficulty": "Medium",
+  "incident_date": "2026-10-21",
+  "incident_window_utc": "2026-10-21T17:30:00Z to 2026-10-21T21:30:00Z",
+  "primary_location": "R&D Vault Room 4F, Meridian Energy Labs",
+  "summary": "Confidential solid-state electrolyte filing 'Project Helios Annex-C' was removed and printed illegally from Vault 4F. Evidence includes contradictory lobby logs, misaligned CCTV clock timestamps (+60m drift), a seemingly ironclad restaurant alibi, and unrelated office paperwork."
+}

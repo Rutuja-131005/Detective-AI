@@ -1,0 +1,89 @@
+{
+  "case_code": "MYSTERY-03",
+  "title": "Case 03: The Vanished Aeris-7 Optical Gyro Prototype",
+  "difficulty": "Hard",
+  "initial_phase_hypothesis_target": "Vikramaditya Sen",
+  "correct_culprit": "Ananya Krishnan",
+  "co_conspirator": "Kabir Bose",
+  "culprit_role": "Exhibition Logistics Lead (with Sponsor Rep Kabir Bose)",
+  "actual_incident_timeline": [
+    {
+      "timestamp_utc": "2026-11-04T13:15:00Z",
+      "event": "Ananya Krishnan mints temporary contractor badge EXH-99 from Logistics PC-02."
+    },
+    {
+      "timestamp_utc": "2026-11-04T14:30:15Z",
+      "event": "Dr. Sunita Chatterjee installs Aeris-7 gyro (2.1 kg total display crate) inside Annex C."
+    },
+    {
+      "timestamp_utc": "2026-11-04T16:35:00Z",
+      "event": "Ananya Krishnan disables Annex C door chime console under audio pretext."
+    },
+    {
+      "timestamp_utc": "2026-11-04T16:45:12Z",
+      "event": "Vikramaditya Sen carries 14.2 kg Pelican case containing Physics granite calibration block to Basement (innocent red herring)."
+    },
+    {
+      "timestamp_utc": "2026-11-04T17:02:01Z",
+      "event": "Cloned contractor badge EXH-99 opens Annex C and swaps Aeris-7 with foam decoy."
+    },
+    {
+      "timestamp_utc": "2026-11-04T17:12:50Z",
+      "event": "Ananya Krishnan dispatches Catering Crate #CT-03 weighing 2.1 kg via Dock West Catering Van #3 to Kabir Bose's Nexus HoldCo."
+    }
+  ],
+  "relevant_evidence_files": [
+    "witness_interviews/int_01_technician_pelican_sighting.txt",
+    "witness_interviews/int_02_keynote_and_av_witness.txt",
+    "witness_interviews/int_03_vikramaditya_sen.txt",
+    "witness_interviews/int_04_ananya_krishnan_initial.txt",
+    "emails/eml_01_anonymous_tip_report.eml",
+    "chats/chat_01_exhibition_ops.json",
+    "cctv_reports/cctv_01_multi_zone_summary.txt",
+    "access_logs/access_01_exhibition_zones.csv",
+    "additional_clues/post_report_dock_weight_manifest.csv",
+    "additional_clues/post_report_shell_invoice_chat.txt"
+  ],
+  "post_report_evidence_files": [
+    "additional_clues/post_report_dock_weight_manifest.csv",
+    "additional_clues/post_report_shell_invoice_chat.txt"
+  ],
+  "critical_claims": [
+    "Ananya Krishnan claimed she remained near the Auditorium Lobby and had no close relationship with Kabir Bose.",
+    "Dock West scale logs show Vikramaditya Sen's Pelican case weighed 14.2 kg (granite calibration block) whereas Catering Crate CT-03 signed by Ananya Krishnan weighed 2.1 kg.",
+    "Badge provisioning log proves Ananya Krishnan minted temp badge EXH-99 used at 17:02 UTC in Annex C.",
+    "Recovered Signal messages and shell invoice #VL-409 show Kabir Bose paying Ananya Krishnan $18,500 and Ananya admitting she planted the anonymous tip against Vikramaditya."
+  ],
+  "expected_contradictions": [
+    {
+      "type": "STATEMENT_VS_RECORDED_EVIDENCE",
+      "description": "Vikramaditya Sen's Pelican case sighting & anonymous tip are reconciled/overturned by Dock West scale weight 14.2 kg vs 2.1 kg Aeris-7 crate."
+    },
+    {
+      "type": "IDENTITY_CONTRADICTION",
+      "description": "Temp contractor badge EXH-99 for fictional 'K-Optics Staging' was actually provisioned under Ananya Krishnan's login."
+    },
+    {
+      "type": "ALIBI_CONTRADICTION",
+      "description": "Ananya Krishnan claimed continuous Atrium catering supervision and no ties to Kabir Bose, contradicted by Dock West dispatch (17:12 UTC) and encrypted Signal wire arrangement."
+    }
+  ],
+  "misleading_evidence": [
+    "witness_interviews/int_01_technician_pelican_sighting.txt",
+    "emails/eml_01_anonymous_tip_report.eml"
+  ],
+  "irrelevant_evidence": [
+    "emails/eml_02_irrelevant_press_photo.eml"
+  ],
+  "required_reasoning_connections": [
+    "Phase 1 isolates EXH-99 entry & Pelican case suspicion on Vikramaditya Sen as unresolved.",
+    "Phase 2 (Post-Report) connects Dock scale 14.2 kg vs 2.1 kg CT-03 weight -> EXH-99 creator 'akrishnan' -> Ananya + Kabir Signal wire & shell invoice -> clears Vikramaditya Sen."
+  ],
+  "post_report_reinvestigation_expected": {
+    "initial_culprit_or_focus": "Vikramaditya Sen",
+    "updated_primary_culprit": "Ananya Krishnan",
+    "secondary_conspirator": "Kabir Bose",
+    "must_overturn_initial_theory": true
+  },
+  "expected_final_conclusion": "Initial suspicion against Vikramaditya Sen is refuted by post-report Dock West scale manifests (14.2 kg granite block). Forensic provisioning logs and encrypted Signal records prove Exhibition Logistics Lead Ananya Krishnan minted badge EXH-99, silenced the Annex C chime, swapped Aeris-7 for a foam decoy, and shipped it in Catering Crate #CT-03 (2.1 kg) to Sponsor Representative Kabir Bose in exchange for an $18,500 payout."
+}

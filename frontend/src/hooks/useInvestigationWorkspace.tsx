@@ -1,7 +1,24 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { SEED_AUDIT_STREAM, SEED_CASES } from '../data/seedCases';
-import { useTheme } from './useTheme';
+import { backendApi } from '../services/backendApi';
+import {
+  mapBackendCaseToWorkspaceCase,
+  mapDifficultyToBackend,
+  mapStatusToBackend,
+} from '../services/mappers';
+import type {
+  BackendAlibiStatus,
+  BackendSuspectRisk,
+  ToastNotice,
+} from '../types/api';
 import type {
   AuditEntry,
   CaseDifficulty,
@@ -16,8 +33,10 @@ import type {
   TimelineEvent,
   UploadQueueItem,
 } from '../types/investigation';
+import { useAuth } from './useAuth';
+import { useTheme } from './useTheme';
 
-const STORAGE_KEY = 'ai_detective_workbench_v1';
+export type WorkspaceDataMode = 'live' | 'demo';
 
 export const SCREEN_ROUTES: Record<ScreenId, string> = {
   dashboard: '/',
@@ -58,11 +77,31 @@ export interface SaveCasePayload {
   status: CaseStatus;
 }
 
+export interface SaveSuspectPayload {
+  editingId?: string;
+  name: string;
+  role: string;
+  relationship_to_case?: string;
+  risk_label?: BackendSuspectRisk;
+  alibi_status?: BackendAlibiStatus;
+  alibi_summary?: string;
+  supporting_alibi?: string;
+  opposing_evidence?: string;
+  confidence_assessment?: string;
+}
+
 interface InvestigationWorkspaceContextValue {
+  dataMode: WorkspaceDataMode;
+  enterDemoMode: () => void;
+  exitDemoMode: () => void;
   cases: InvestigationCase[];
+  isLoadingCases: boolean;
+  casesError: string | null;
+  refreshCases: () => Promise<void>;
+  refreshActiveCaseDetails: (targetCaseId?: string) => Promise<void>;
   auditStream: AuditEntry[];
   activeScreen: ScreenId;
-  activeCase: InvestigationCase;
+  activeCase: InvestigationCase | null;
   activeCaseId: string;
   setActiveCaseId: (id: string) => void;
   selectedEvidenceId: string | null;
@@ -80,9 +119,14 @@ interface InvestigationWorkspaceContextValue {
   isDark: boolean;
   toggleTheme: () => void;
   totalContradictions: number;
+  toasts: ToastNotice[];
+  notify: (notice: Omit<ToastNotice, 'id'>) => void;
+  dismissToast: (id: string) => void;
   navigateToScreen: (screen: ScreenId, options?: { caseId?: string; evidenceId?: string }) => void;
-  saveCase: (payload: SaveCasePayload) => void;
-  deleteCase: (caseId: string) => void;
+  saveCase: (payload: SaveCasePayload) => Promise<InvestigationCase | null>;
+  deleteCase: (caseId: string) => Promise<void>;
+  saveSuspect: (caseId: string, payload: SaveSuspectPayload) => Promise<boolean>;
+  deleteSuspect: (caseId: string, suspectId: string) => Promise<void>;
   addQueueItem: (item: UploadQueueItem) => void;
   updateQueueItem: (id: string, patch: Partial<UploadQueueItem>) => void;
   commitExtractedEvidence: (doc: EvidenceDoc, events: TimelineEvent[]) => void;
@@ -104,53 +148,184 @@ export const InvestigationWorkspaceProvider: React.FC<{ children: React.ReactNod
 }) => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { isAuthenticated } = useAuth();
   const { isDark, toggleTheme } = useTheme(true);
 
-  const [cases, setCases] = useState<InvestigationCase[]>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed.cases) && parsed.cases.length > 0) {
-          return parsed.cases;
-        }
-      }
-    } catch {
-      // fallback to seed cases
-    }
-    return SEED_CASES;
-  });
-
-  const [auditStream, setAuditStream] = useState<AuditEntry[]>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed.auditStream) && parsed.auditStream.length > 0) {
-          return parsed.auditStream;
-        }
-      }
-    } catch {
-      // fallback to seed audit stream
-    }
-    return SEED_AUDIT_STREAM;
-  });
-
-  const [activeCaseId, setActiveCaseId] = useState<string>('CASE-002');
+  const [dataMode, setDataMode] = useState<WorkspaceDataMode>('live');
+  const [cases, setCases] = useState<InvestigationCase[]>([]);
+  const [isLoadingCases, setIsLoadingCases] = useState<boolean>(false);
+  const [casesError, setCasesError] = useState<string | null>(null);
+  const [auditStream, setAuditStream] = useState<AuditEntry[]>([]);
+  const [activeCaseId, setActiveCaseId] = useState<string>('');
   const [selectedEvidenceId, setSelectedEvidenceId] = useState<string | null>(null);
   const [globalSearch, setGlobalSearch] = useState<string>('');
   const [evidenceViewMode, setEvidenceViewMode] = useState<'cards' | 'table'>('cards');
   const [showComparisonMatrix, setShowComparisonMatrix] = useState<boolean>(true);
   const [createModalOpen, setCreateModalOpen] = useState<boolean>(false);
   const [editingCase, setEditingCase] = useState<InvestigationCase | null>(null);
+  const [toasts, setToasts] = useState<ToastNotice[]>([]);
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const notify = useCallback((notice: Omit<ToastNotice, 'id'>) => {
+    const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    setToasts((prev) => [{ id, ...notice }, ...prev.slice(0, 4)]);
+    if (notice.tone === 'success' || notice.tone === 'info') {
+      setTimeout(() => {
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }, 4500);
+    }
+  }, []);
+
+  const pushAudit = useCallback((entry: Omit<AuditEntry, 'id'>) => {
+    setAuditStream((prev) => [{ id: `AUD-${Date.now()}`, ...entry }, ...prev.slice(0, 14)]);
+  }, []);
+
+  const hydrateCaseChildren = useCallback(async (caseId: string) => {
+    const [caseRes, evRes, susRes, tlRes, ctrRes, rptRes, connRes, findRes] = await Promise.all([
+      backendApi.getCase(caseId),
+      backendApi.listEvidence(caseId, { page: 1, page_size: 50 }),
+      backendApi.listSuspects(caseId, { page: 1, page_size: 50 }),
+      backendApi.getTimeline(caseId, { page: 1, page_size: 50 }),
+      backendApi.listContradictions(caseId, { page: 1, page_size: 50 }),
+      backendApi.listReports(caseId, { page: 1, page_size: 10 }),
+      backendApi.getCaseConnections(caseId).catch(() => []),
+      backendApi.getCaseFindings(caseId).catch(() => []),
+    ]);
+
+    let activeReport = rptRes.items[0] || null;
+    let activeVersion = null;
+    if (activeReport) {
+      try {
+        const detail = await backendApi.getReportDetails(caseId, activeReport.id);
+        activeReport = detail;
+        activeVersion = detail.active_version || null;
+      } catch {
+        // leave version null if not generated yet
+      }
+    }
+
+    const mapped = mapBackendCaseToWorkspaceCase(caseRes, {
+      evidence: evRes.items,
+      suspects: susRes.items,
+      timeline: tlRes.items,
+      contradictions: ctrRes.items,
+      report: activeReport,
+      reportVersion: activeVersion,
+      connections: connRes,
+      findings: findRes,
+      docsTotal: evRes.total,
+      suspectsTotal: susRes.total,
+      timelineTotal: tlRes.total,
+      contradictionsTotal: ctrRes.total,
+    });
+
+    setCases((prev) => {
+      const exists = prev.some((c) => c.id === caseId);
+      return exists ? prev.map((c) => (c.id === caseId ? mapped : c)) : [mapped, ...prev];
+    });
+  }, []);
+
+  const refreshCases = useCallback(async () => {
+    if (dataMode === 'demo') {
+      setCases(SEED_CASES);
+      setAuditStream(SEED_AUDIT_STREAM);
+      setCasesError(null);
+      return;
+    }
+
+    if (!isAuthenticated) {
+      setCases([]);
+      setAuditStream([]);
+      setCasesError(null);
+      return;
+    }
+
+    setIsLoadingCases(true);
+    setCasesError(null);
+    try {
+      const res = await backendApi.listCases({ page: 1, page_size: 50 });
+      const enriched = await Promise.all(
+        res.items.map(async (bc) => {
+          try {
+            const [evRes, susRes, tlRes, ctrRes] = await Promise.all([
+              backendApi.listEvidence(bc.id, { page: 1, page_size: 50 }),
+              backendApi.listSuspects(bc.id, { page: 1, page_size: 50 }),
+              backendApi.getTimeline(bc.id, { page: 1, page_size: 50 }),
+              backendApi.listContradictions(bc.id, { page: 1, page_size: 50 }),
+            ]);
+            return mapBackendCaseToWorkspaceCase(bc, {
+              evidence: evRes.items,
+              suspects: susRes.items,
+              timeline: tlRes.items,
+              contradictions: ctrRes.items,
+              docsTotal: evRes.total,
+              suspectsTotal: susRes.total,
+              timelineTotal: tlRes.total,
+              contradictionsTotal: ctrRes.total,
+            });
+          } catch {
+            return mapBackendCaseToWorkspaceCase(bc);
+          }
+        })
+      );
+      setCases(enriched);
+      setActiveCaseId((prev) =>
+        prev && enriched.some((c) => c.id === prev) ? prev : enriched[0]?.id || ''
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to load cases from backend.';
+      setCasesError(msg);
+      setCases([]);
+    } finally {
+      setIsLoadingCases(false);
+    }
+  }, [dataMode, isAuthenticated]);
+
+  const refreshActiveCaseDetails = useCallback(
+    async (targetCaseId?: string) => {
+      const id = targetCaseId || activeCaseId;
+      if (!id || dataMode === 'demo' || !isAuthenticated) return;
+      try {
+        await hydrateCaseChildren(id);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Unable to refresh case details.';
+        notify({ tone: 'error', title: 'Case Sync Failed', message: msg });
+      }
+    },
+    [activeCaseId, dataMode, hydrateCaseChildren, isAuthenticated, notify]
+  );
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ cases, auditStream }));
-    } catch {
-      // ignore storage quota errors
+    if (isAuthenticated && dataMode === 'demo') {
+      setDataMode('live');
     }
-  }, [cases, auditStream]);
+  }, [isAuthenticated, dataMode]);
+
+  useEffect(() => {
+    void refreshCases();
+  }, [refreshCases]);
+
+  const enterDemoMode = useCallback(() => {
+    setDataMode('demo');
+    setCases(SEED_CASES);
+    setAuditStream(SEED_AUDIT_STREAM);
+    setActiveCaseId(SEED_CASES[1]?.id || SEED_CASES[0]?.id || '');
+    notify({
+      tone: 'info',
+      title: 'Offline Demo Mode Active',
+      message: 'Displaying isolated sample dossiers. Sign in to connect to FastAPI.',
+    });
+  }, [notify]);
+
+  const exitDemoMode = useCallback(() => {
+    setDataMode('live');
+    setCases([]);
+    setAuditStream([]);
+    setActiveCaseId('');
+  }, []);
 
   const activeScreen = useMemo(
     () => pathnameToScreen(location.pathname),
@@ -158,7 +333,7 @@ export const InvestigationWorkspaceProvider: React.FC<{ children: React.ReactNod
   );
 
   const activeCase = useMemo(
-    () => cases.find((c) => c.id === activeCaseId) || cases[0],
+    () => cases.find((c) => c.id === activeCaseId) || cases[0] || null,
     [cases, activeCaseId]
   );
 
@@ -167,13 +342,9 @@ export const InvestigationWorkspaceProvider: React.FC<{ children: React.ReactNod
     [cases]
   );
 
-  const pushAudit = useCallback((entry: Omit<AuditEntry, 'id'>) => {
-    setAuditStream((prev) => [{ id: `AUD-${Date.now()}`, ...entry }, ...prev.slice(0, 14)]);
-  }, []);
-
   const navigateToScreen = useCallback(
     (screen: ScreenId, options?: { caseId?: string; evidenceId?: string }) => {
-      const targetCaseId = options?.caseId || activeCase.id;
+      const targetCaseId = options?.caseId || activeCase?.id || '';
       if (options?.caseId) {
         setActiveCaseId(options.caseId);
       }
@@ -181,7 +352,7 @@ export const InvestigationWorkspaceProvider: React.FC<{ children: React.ReactNod
         setSelectedEvidenceId(options.evidenceId);
       }
 
-      if (screen === 'case-details') {
+      if (screen === 'case-details' && targetCaseId) {
         navigate(`/cases/${encodeURIComponent(targetCaseId)}`);
       } else if (screen === 'evidence-explorer' && options?.evidenceId) {
         navigate(`/evidence?id=${encodeURIComponent(options.evidenceId)}`);
@@ -193,129 +364,219 @@ export const InvestigationWorkspaceProvider: React.FC<{ children: React.ReactNod
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
     },
-    [activeCase.id, navigate]
+    [activeCase?.id, navigate]
   );
 
   const updateActiveCase = useCallback(
     (updater: (c: InvestigationCase) => InvestigationCase) => {
+      if (!activeCase) return;
       setCases((prev) => prev.map((c) => (c.id === activeCase.id ? updater(c) : c)));
     },
-    [activeCase.id]
+    [activeCase]
   );
 
   const saveCase = useCallback(
-    (payload: SaveCasePayload) => {
-      if (payload.editingId) {
-        setCases((prev) =>
-          prev.map((c) =>
-            c.id === payload.editingId
-              ? {
-                  ...c,
-                  title: payload.title,
-                  difficulty: payload.difficulty,
-                  description: payload.description,
-                  status: payload.status,
-                  updatedAt: 'Dec 03, 2026',
-                }
-              : c
-          )
-        );
-        pushAudit({
-          caseId: payload.editingId,
-          message: `Updated dossier ${payload.editingId} (${payload.title})`,
-          meta: 'Just now · Case Management',
-          severity: 'cyan',
-        });
-      } else {
-        const nextNum = cases.length + 1;
-        const newId = `CASE-${String(nextNum).padStart(3, '0')}`;
-        const template = SEED_CASES[1];
+    async (payload: SaveCasePayload): Promise<InvestigationCase | null> => {
+      if (dataMode === 'demo') {
+        if (payload.editingId) {
+          let updatedCase: InvestigationCase | null = null;
+          setCases((prev) =>
+            prev.map((c) => {
+              if (c.id !== payload.editingId) return c;
+              updatedCase = {
+                ...c,
+                title: payload.title,
+                difficulty: payload.difficulty,
+                description: payload.description,
+                status: payload.status,
+              };
+              return updatedCase;
+            })
+          );
+          notify({ tone: 'success', title: 'Demo Updated', message: `Updated ${payload.title}` });
+          return updatedCase;
+        }
+        const newId = `DEMO-${String(cases.length + 1).padStart(3, '0')}`;
         const created: InvestigationCase = {
-          ...template,
+          ...SEED_CASES[1],
           id: newId,
           title: payload.title,
-          subtitle: 'Active Forensic Workspace',
-          scope: payload.description.slice(0, 56),
+          subtitle: 'Offline Demo Workspace',
+          scope: payload.description.slice(0, 60),
           description: payload.description,
           difficulty: payload.difficulty,
           status: payload.status,
-          updatedAt: 'Dec 03, 2026',
-          extractionProgress: 10,
+          evidence: [],
+          suspects: [],
+          timeline: [],
+          contradictions: [],
+          uploadQueue: [],
           docsCount: 0,
           timelineCount: 0,
           suspectsCount: 0,
           conflictsCount: 0,
-          findings: [
-            {
-              type: 'Open Question',
-              refs: 'PENDING',
-              description:
-                'Upload initial forensic documents to populate extracted claims and timeline.',
-            },
-          ],
-          evidence: [],
-          uploadQueue: [],
-          timeline: [],
-          contradictions: [],
-          suspects: [],
-          connections: [],
-          chatHistory: [],
-          report: {
-            version: 'v0.1',
-            updatedAt: 'Dec 03, 2026',
-            confidence: 'Initial Draft',
-            headline: `${payload.title} — Investigation Dossier`,
-            summary: payload.description,
-            entities: ['Pending ingestion'],
-            evidenceWindowSummary: 'No evidence documents indexed yet.',
-            hypothesis: 'Awaiting initial evidence upload and extraction.',
-            supportingEvidence: 'None indexed yet.',
-            counterEvidence: 'None indexed yet.',
-            unresolvedQuestions: '1. Ingest initial evidence logs or witness transcripts.',
-          },
-          reinvestigation: {
-            previousVersion: 'v0.1',
-            previousDate: 'Dec 03, 2026',
-            previousSummary: '0 documents · 0 contradictions.',
-            newEvidenceId: 'EV-001',
-            newEvidenceFile: 'Pending_Upload.txt',
-            newEvidenceSummary: 'Upload post-report evidence to compute deltas.',
-            newRelationships: 'None computed yet.',
-            updatedContradictions: 'None computed yet.',
-            changedAssessments: 'None computed yet.',
-            committed: false,
-          },
         };
         setCases((prev) => [created, ...prev]);
         setActiveCaseId(newId);
+        notify({ tone: 'success', title: 'Demo Case Created', message: created.title });
+        return created;
+      }
+
+      try {
+        if (payload.editingId) {
+          const updated = await backendApi.updateCase(payload.editingId, {
+            title: payload.title,
+            difficulty: mapDifficultyToBackend(payload.difficulty),
+            status: mapStatusToBackend(payload.status),
+            description: payload.description,
+          });
+          await hydrateCaseChildren(updated.id);
+          pushAudit({
+            caseId: updated.id,
+            message: `Updated dossier ${updated.id} (${updated.title})`,
+            meta: 'Just now · Case Management',
+            severity: 'cyan',
+          });
+          notify({
+            tone: 'success',
+            title: 'Case Updated',
+            message: `${updated.id} saved to database.`,
+          });
+          return mapBackendCaseToWorkspaceCase(updated);
+        }
+
+        const created = await backendApi.createCase({
+          title: payload.title,
+          difficulty: mapDifficultyToBackend(payload.difficulty),
+          status: mapStatusToBackend(payload.status),
+          description: payload.description,
+          scope: payload.description.slice(0, 120),
+        });
+        const mapped = mapBackendCaseToWorkspaceCase(created);
+        setCases((prev) => [mapped, ...prev]);
+        setActiveCaseId(mapped.id);
         pushAudit({
-          caseId: newId,
-          message: `Created dossier ${newId}: ${payload.title}`,
+          caseId: mapped.id,
+          message: `Created dossier ${mapped.id}: ${mapped.title}`,
           meta: 'Just now · New Investigation',
           severity: 'verified',
         });
+        notify({
+          tone: 'success',
+          title: 'Case Created',
+          message: `Created ${mapped.id} (${mapped.title}).`,
+        });
+        return mapped;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Unable to save case.';
+        notify({ tone: 'error', title: 'Save Case Failed', message: msg });
+        throw err;
       }
     },
-    [cases.length, pushAudit]
+    [cases.length, dataMode, hydrateCaseChildren, notify, pushAudit]
   );
 
   const deleteCase = useCallback(
-    (caseId: string) => {
+    async (caseId: string) => {
+      if (dataMode === 'live') {
+        try {
+          await backendApi.deleteCase(caseId);
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : 'Failed to delete case.';
+          notify({ tone: 'error', title: 'Delete Failed', message: msg });
+          throw err;
+        }
+      }
+
       setCases((prev) => {
         const remaining = prev.filter((c) => c.id !== caseId);
-        if (remaining.length > 0 && activeCaseId === caseId) {
-          setActiveCaseId(remaining[0].id);
+        if (activeCaseId === caseId) {
+          setActiveCaseId(remaining[0]?.id || '');
         }
-        return remaining.length > 0 ? remaining : SEED_CASES;
+        return remaining;
       });
       pushAudit({
         caseId,
         message: `Removed dossier ${caseId}`,
-        meta: 'Just now · Archive Action',
+        meta: 'Just now · Case Management',
         severity: 'warning',
       });
+      notify({ tone: 'success', title: 'Case Deleted', message: `Archived ${caseId}.` });
     },
-    [activeCaseId, pushAudit]
+    [activeCaseId, dataMode, notify, pushAudit]
+  );
+
+  const saveSuspect = useCallback(
+    async (caseId: string, payload: SaveSuspectPayload): Promise<boolean> => {
+      if (dataMode === 'demo') {
+        notify({
+          tone: 'warning',
+          title: 'Demo Mode',
+          message: 'Sign in to persist suspects to FastAPI.',
+        });
+        return false;
+      }
+      try {
+        if (payload.editingId) {
+          await backendApi.updateSuspect(caseId, payload.editingId, {
+            role: payload.role,
+            relationship_to_case: payload.relationship_to_case,
+            risk_label: payload.risk_label,
+            alibi_status: payload.alibi_status,
+            alibi_summary: payload.alibi_summary,
+            supporting_alibi: payload.supporting_alibi,
+            opposing_evidence: payload.opposing_evidence,
+            confidence_assessment: payload.confidence_assessment,
+          });
+          notify({
+            tone: 'success',
+            title: 'Suspect Updated',
+            message: `Updated ${payload.name}.`,
+          });
+        } else {
+          await backendApi.addSuspect(caseId, {
+            case_id: caseId,
+            name: payload.name,
+            role: payload.role,
+            relationship_to_case: payload.relationship_to_case || '',
+            risk_label: payload.risk_label || 'Unresolved',
+            alibi_status: payload.alibi_status || 'Unverified',
+            alibi_summary: payload.alibi_summary || '',
+            supporting_alibi: payload.supporting_alibi || '',
+            opposing_evidence: payload.opposing_evidence || '',
+            confidence_assessment: payload.confidence_assessment || '',
+          });
+          notify({
+            tone: 'success',
+            title: 'Suspect Added',
+            message: `Added ${payload.name} to ${caseId}.`,
+          });
+        }
+        await hydrateCaseChildren(caseId);
+        return true;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Unable to save suspect.';
+        notify({ tone: 'error', title: 'Suspect Save Failed', message: msg });
+        throw err;
+      }
+    },
+    [dataMode, hydrateCaseChildren, notify]
+  );
+
+  const deleteSuspect = useCallback(
+    async (caseId: string, suspectId: string) => {
+      if (dataMode === 'demo') return;
+      try {
+        await backendApi.deleteSuspect(caseId, suspectId);
+        await hydrateCaseChildren(caseId);
+        notify({ tone: 'success', title: 'Suspect Removed', message: `Deleted ${suspectId}.` });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Unable to delete suspect.';
+        notify({ tone: 'error', title: 'Delete Suspect Failed', message: msg });
+        throw err;
+      }
+    },
+    [dataMode, hydrateCaseChildren, notify]
   );
 
   const addQueueItem = useCallback(
@@ -340,28 +601,22 @@ export const InvestigationWorkspaceProvider: React.FC<{ children: React.ReactNod
 
   const commitExtractedEvidence = useCallback(
     (doc: EvidenceDoc, events: TimelineEvent[]) => {
+      if (!activeCase) return;
       updateActiveCase((c) => ({
         ...c,
         docsCount: c.docsCount + 1,
         timelineCount: c.timelineCount + events.length,
-        extractionProgress: Math.min(100, c.extractionProgress + 6),
         evidence: [doc, ...c.evidence],
         timeline: [...c.timeline, ...events],
-        reinvestigation: {
-          ...c.reinvestigation,
-          newEvidenceId: doc.id,
-          newEvidenceFile: doc.fileName,
-          newEvidenceSummary: doc.summary,
-        },
       }));
       pushAudit({
         caseId: activeCase.id,
         message: `Indexed ${doc.id} (${doc.fileName}) in ${activeCase.id}`,
-        meta: `Just now · ${doc.extractedClaims.length} claims, ${events.length} timeline events`,
+        meta: `Just now · ${doc.extractedClaims.length} claims`,
         severity: 'verified',
       });
     },
-    [activeCase.id, pushAudit, updateActiveCase]
+    [activeCase, pushAudit, updateActiveCase]
   );
 
   const updateContradiction = useCallback(
@@ -376,19 +631,14 @@ export const InvestigationWorkspaceProvider: React.FC<{ children: React.ReactNod
 
   const addContradictions = useCallback(
     (items: ContradictionItem[]) => {
+      if (!activeCase) return;
       updateActiveCase((c) => ({
         ...c,
         conflictsCount: c.conflictsCount + items.length,
         contradictions: [...items, ...c.contradictions],
       }));
-      pushAudit({
-        caseId: activeCase.id,
-        message: `Flagged ${items.length} new contradiction(s) in ${activeCase.id}`,
-        meta: 'Just now · Claim Cross-Check',
-        severity: 'contradiction',
-      });
     },
-    [activeCase.id, pushAudit, updateActiveCase]
+    [activeCase, updateActiveCase]
   );
 
   const addChatTurns = useCallback(
@@ -407,14 +657,8 @@ export const InvestigationWorkspaceProvider: React.FC<{ children: React.ReactNod
         ...c,
         report: { ...c.report, ...patch },
       }));
-      pushAudit({
-        caseId: activeCase.id,
-        message: `Re-synthesized Report ${activeCase.report.version} for ${activeCase.id}`,
-        meta: 'Just now · Evidence Synthesis',
-        severity: 'cyan',
-      });
     },
-    [activeCase.id, activeCase.report.version, pushAudit, updateActiveCase]
+    [updateActiveCase]
   );
 
   const updateDelta = useCallback(
@@ -428,53 +672,16 @@ export const InvestigationWorkspaceProvider: React.FC<{ children: React.ReactNod
   );
 
   const commitReinvestigation = useCallback(() => {
-    updateActiveCase((c) => {
-      const nextVer = 'v1.3';
-      return {
-        ...c,
-        docsCount: c.docsCount + 1,
-        contradictions: c.contradictions.map((ct, idx) =>
-          idx === 0
-            ? {
-                ...ct,
-                status: 'Possible',
-                note: c.reinvestigation.updatedContradictions,
-              }
-            : ct
-        ),
-        suspects: c.suspects.map((s, idx) =>
-          idx === 0
-            ? {
-                ...s,
-                alibiStatus: 'Verified',
-                confidenceAssessment: c.reinvestigation.changedAssessments,
-              }
-            : s
-        ),
-        report: {
-          ...c.report,
-          version: nextVer,
-          updatedAt: 'Dec 03, 2026',
-          confidence: 'Updated via Reinvestigation (v1.3)',
-          hypothesis: `${c.report.hypothesis} Post-report update (${c.reinvestigation.newEvidenceId}): ${c.reinvestigation.changedAssessments}`,
-          supportingEvidence: `${c.report.supportingEvidence} Included ${c.reinvestigation.newEvidenceId} (${c.reinvestigation.newEvidenceFile}).`,
-        },
-        reinvestigation: {
-          ...c.reinvestigation,
-          committed: true,
-        },
-      };
-    });
-    pushAudit({
-      caseId: activeCase.id,
-      message: `Committed Report v1.3 for ${activeCase.id} with ${activeCase.reinvestigation.newEvidenceId}`,
-      meta: 'Just now · Reinvestigation Delta',
-      severity: 'cyan',
-    });
+    if (!activeCase) return;
+    updateActiveCase((c) => ({
+      ...c,
+      reinvestigation: { ...c.reinvestigation, committed: true },
+    }));
     navigateToScreen('reports');
-  }, [activeCase.id, activeCase.reinvestigation.newEvidenceId, navigateToScreen, pushAudit, updateActiveCase]);
+  }, [activeCase, navigateToScreen, updateActiveCase]);
 
   const exportReportMarkdown = useCallback(() => {
+    if (!activeCase) return;
     const r = activeCase.report;
     const md = [
       `# ${r.headline}`,
@@ -482,24 +689,6 @@ export const InvestigationWorkspaceProvider: React.FC<{ children: React.ReactNod
       '',
       `## Summary`,
       r.summary,
-      '',
-      `## Important Entities`,
-      ...r.entities.map((e) => `- ${e}`),
-      '',
-      `## Evidence & Timeline Summary`,
-      r.evidenceWindowSummary,
-      '',
-      `## Working Hypothesis`,
-      r.hypothesis,
-      '',
-      `### Supporting Evidence`,
-      r.supportingEvidence,
-      '',
-      `### Counter-Evidence`,
-      r.counterEvidence,
-      '',
-      `### Unresolved Questions`,
-      r.unresolvedQuestions,
     ].join('\n');
 
     const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
@@ -512,7 +701,14 @@ export const InvestigationWorkspaceProvider: React.FC<{ children: React.ReactNod
   }, [activeCase]);
 
   const value: InvestigationWorkspaceContextValue = {
+    dataMode,
+    enterDemoMode,
+    exitDemoMode,
     cases,
+    isLoadingCases,
+    casesError,
+    refreshCases,
+    refreshActiveCaseDetails,
     auditStream,
     activeScreen,
     activeCase,
@@ -539,9 +735,14 @@ export const InvestigationWorkspaceProvider: React.FC<{ children: React.ReactNod
     isDark,
     toggleTheme,
     totalContradictions,
+    toasts,
+    notify,
+    dismissToast,
     navigateToScreen,
     saveCase,
     deleteCase,
+    saveSuspect,
+    deleteSuspect,
     addQueueItem,
     updateQueueItem,
     commitExtractedEvidence,

@@ -1,0 +1,9 @@
+{
+  "case_code": "MYSTERY-01",
+  "title": "Case 01: The Missing Quantum Lab Laptop",
+  "difficulty": "Easy",
+  "incident_date": "2026-10-14",
+  "incident_window_utc": "2026-10-14T19:00:00Z to 2026-10-14T21:00:00Z",
+  "primary_location": "Systems & Vision Lab B-204, Engineering Block B",
+  "summary": "An encrypted prototype workstation laptop (ThinkStation-X1, Asset #QL-09) disappeared from Lab B-204 during evening project hours. Investigators must cross-check badge logs, CCTV flicker notes, interviews, chats, and IT notices."
+}

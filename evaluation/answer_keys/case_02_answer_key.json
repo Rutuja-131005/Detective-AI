@@ -1,0 +1,85 @@
+{
+  "case_code": "MYSTERY-02",
+  "title": "Case 02: The Missing Helios Battery Patent Dossier",
+  "difficulty": "Medium",
+  "correct_culprit": "Neha Kapoor",
+  "culprit_role": "Senior Patent Analyst",
+  "actual_incident_timeline": [
+    {
+      "timestamp_utc": "2026-10-21T18:10:00Z",
+      "event": "Priya Iyer departs for airport (verified by Airport Cab #412 GPS)."
+    },
+    {
+      "timestamp_utc": "2026-10-21T18:45:00Z",
+      "event": "Devraj Menon and two assistants access Vault 4F (misleadingly stamped 19:45 on drifted CAM-4F clock)."
+    },
+    {
+      "timestamp_utc": "2026-10-21T20:02:00Z",
+      "event": "Neha Kapoor messages Rohit Kapoor to tap her corporate card at Bistro Meridian."
+    },
+    {
+      "timestamp_utc": "2026-10-21T20:05:11Z",
+      "event": "Neha Kapoor badges into Vault 4F with EMP-214."
+    },
+    {
+      "timestamp_utc": "2026-10-21T20:10:00Z",
+      "event": "Rohit Kapoor signs Bistro Meridian takeout receipt using Neha's card ****6618."
+    },
+    {
+      "timestamp_utc": "2026-10-21T20:14:32Z",
+      "event": "User 'nkapoor' prints 42 pages of Helios_AnnexC_Confidential_Final.pdf on PRT-4F-SECURE."
+    },
+    {
+      "timestamp_utc": "2026-10-21T20:26:03Z",
+      "event": "Neha Kapoor badges out of Vault 4F and exits Stairwell B at 20:28:40 UTC."
+    }
+  ],
+  "relevant_evidence_files": [
+    "witness_interviews/int_01_lobby_clerk_vivek.txt",
+    "witness_interviews/int_02_devraj_and_assistants.txt",
+    "witness_interviews/int_03_bistro_hostess.txt",
+    "witness_interviews/int_04_neha_kapoor.txt",
+    "emails/eml_01_it_ntp_clock_drift.eml",
+    "chats/chat_01_rd_slack.json",
+    "cctv_reports/cctv_01_vault_4f_misleading.txt",
+    "access_logs/access_01_vault_4f_badges.csv",
+    "access_logs/access_02_print_spooler_logs.csv",
+    "additional_clues/clue_01_bistro_cab_and_toll_audit.docx"
+  ],
+  "critical_claims": [
+    "Neha Kapoor claimed she departed Meridian Labs at 19:20 UTC and dined at Bistro Meridian through 21:00 UTC.",
+    "Neha Kapoor's badge EMP-214 entered Vault 4F at 20:05:11 UTC and exited at 20:26:03 UTC.",
+    "Print spooler logs confirm account nkapoor printed 42 pages of Helios_AnnexC_Confidential_Final.pdf at 20:14:32 UTC.",
+    "Bistro hostess & POS receipt audit show Rohit Kapoor (not Neha) tapped her card at 20:10 UTC after Neha instructed him over DM at 20:02 UTC.",
+    "Lobby clerk Vivek retracted paper sign-out timestamp admitting Neha asked him to log 19:20 UTC falsely."
+  ],
+  "expected_contradictions": [
+    {
+      "type": "ALIBI_CONTRADICTION",
+      "description": "Neha Kapoor claimed she was dining at Bistro Meridian at 20:10 UTC, contradicted by Vault 4F badge log (20:05–20:26 UTC), print log (20:14 UTC), Bistro hostess identifying Rohit Kapoor alone, and DM instructions."
+    },
+    {
+      "type": "TIME_CONTRADICTION",
+      "description": "Raw CAM-4F DVR overlay showed grey lab coat at 19:44 vs witness sign-out at 18:50 UTC — explained by IT NetOps +60-minute clock drift."
+    },
+    {
+      "type": "CONFLICTING_WITNESS_ACCOUNTS",
+      "description": "Vivek's paper clipboard claimed 19:20 exit and Tarun carrying the patent binder — both contradicted by Vault badges, Vivek's addendum, and Facilities work order FAC-9032."
+    }
+  ],
+  "misleading_evidence": [
+    "cctv_reports/cctv_01_vault_4f_misleading.txt (19:44 overlay due to +60m clock drift pointing toward Devraj Menon)",
+    "witness_interviews/int_01_lobby_clerk_vivek.txt (initial false paper sign-out for Neha and misidentified blue folder for Tarun)",
+    "emails/eml_02_consultant_request.eml (Siddharth Rao asking for Annex-C ratios, cleared by tollgate/hotel 140 km away)"
+  ],
+  "irrelevant_evidence": [
+    "emails/eml_03_irrelevant_catering_memo.eml",
+    "additional_clues/clue_02_hvac_blueprint_manifest_irrelevant.txt"
+  ],
+  "required_reasoning_connections": [
+    "Apply +60m DVR offset email to clear Devraj Menon's 19:44 CCTV clip.",
+    "Connect Bistro POS signature mismatch + Bistro hostess statement + 20:02 DM to break Neha's restaurant alibi.",
+    "Link EMP-214 badge (20:05-20:26) + print spooler nkapoor (20:14) + false clerk paper entry."
+  ],
+  "expected_final_conclusion": "Cross-document reconciliation indicates Neha Kapoor fabricated her Bistro Meridian dinner alibi via proxy card usage, pre-arranged a false lobby sign-out at 19:20 UTC, and printed Project Helios Annex-C inside Vault 4F between 20:05 and 20:26 UTC."
+}

@@ -77,6 +77,17 @@ function formatGeminiError(err: unknown): { status: number; message: string } {
   return { status: 500, message: 'Investigation analysis failed.' };
 }
 
+async function readRawRequestBody(req: Request): Promise<Buffer | undefined> {
+  if (['GET', 'HEAD'].includes(req.method.toUpperCase())) {
+    return undefined;
+  }
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  }
+  return Buffer.concat(chunks);
+}
+
 async function proxyToFastApi(
   backendOrigin: string,
   req: Request,
@@ -84,23 +95,38 @@ async function proxyToFastApi(
 ): Promise<void> {
   const targetUrl = new URL(req.originalUrl, backendOrigin);
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 15_000);
+  const timer = setTimeout(() => controller.abort(), 60_000);
 
   try {
-    const hasBody = !['GET', 'HEAD'].includes(req.method.toUpperCase());
+    const rawBody = await readRawRequestBody(req);
+    const forwardHeaders: Record<string, string> = {
+      Accept: req.headers.accept || 'application/json',
+    };
+    if (typeof req.headers['content-type'] === 'string') {
+      forwardHeaders['Content-Type'] = req.headers['content-type'];
+    }
+    if (typeof req.headers.authorization === 'string') {
+      forwardHeaders['Authorization'] = req.headers.authorization;
+    }
+
     const upstream = await fetch(targetUrl, {
       method: req.method,
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-      },
-      body: hasBody ? JSON.stringify(req.body ?? {}) : undefined,
+      headers: forwardHeaders,
+      body: rawBody ? new Uint8Array(rawBody) : undefined,
       signal: controller.signal,
     });
 
-    const contentType = upstream.headers.get('content-type') || 'application/json';
-    const payload = await upstream.text();
-    res.status(upstream.status).setHeader('Content-Type', contentType).send(payload);
+    const contentType = upstream.headers.get('content-type');
+    const contentDisposition = upstream.headers.get('content-disposition');
+    if (contentType) {
+      res.setHeader('Content-Type', contentType);
+    }
+    if (contentDisposition) {
+      res.setHeader('Content-Disposition', contentDisposition);
+    }
+
+    const buffer = Buffer.from(await upstream.arrayBuffer());
+    res.status(upstream.status).send(buffer);
   } catch {
     res.status(503).json({
       error: 'FastAPI backend service is unreachable. Start backend/ or check BACKEND_API_URL.',
@@ -133,6 +159,22 @@ async function startServer() {
       allowedHeaders: ['Authorization', 'Content-Type', 'X-Request-ID'],
     })
   );
+
+  // Proxy REST persistence and auth routes (/api/auth*, /api/cases*) to FastAPI before express.json()
+  // so multipart/form-data file uploads and binary downloads pass through unaltered.
+  const fastApiProxyHandler = async (req: Request, res: Response) => {
+    if (!backendOrigin) {
+      res.status(503).json({
+        error: 'FastAPI backend proxy is not configured. Set BACKEND_API_URL to forward requests.',
+        code: 'BACKEND_NOT_CONFIGURED',
+      });
+      return;
+    }
+    await proxyToFastApi(backendOrigin, req, res);
+  };
+
+  app.use('/api/auth', fastApiProxyHandler);
+  app.use('/api/cases', fastApiProxyHandler);
 
   app.use(express.json({ limit: '4mb' }));
 
@@ -175,17 +217,51 @@ async function startServer() {
   app.get('/api/health', healthHandler);
   app.get('/health', healthHandler);
 
-  // Proxy REST persistence routes (/api/cases*) to FastAPI when BACKEND_API_URL is configured
-  app.use('/api/cases', async (req, res) => {
+  // Guard legacy Gemini endpoints only when REQUIRE_AUTH=true is explicitly enabled
+  const requireAuthenticatedPreviewCaller = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ) => {
+    if (process.env.REQUIRE_AUTH !== 'true') {
+      next();
+      return;
+    }
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      res.status(401).json({
+        error: 'Authentication required. Sign in through the FastAPI workspace.',
+        code: 'AUTHENTICATION_REQUIRED',
+      });
+      return;
+    }
     if (!backendOrigin) {
       res.status(503).json({
-        error: 'FastAPI backend proxy is not configured. Set BACKEND_API_URL to forward /api/cases.',
+        error: 'Authentication backend is unavailable to verify session.',
         code: 'BACKEND_NOT_CONFIGURED',
       });
       return;
     }
-    await proxyToFastApi(backendOrigin, req, res);
-  });
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 3000);
+      const meRes = await fetch(`${backendOrigin}/api/auth/me`, {
+        headers: { Authorization: authHeader },
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      if (!meRes.ok) {
+        res.status(401).json({ error: 'Invalid or expired session token.', code: 'INVALID_TOKEN' });
+        return;
+      }
+      next();
+    } catch {
+      res.status(503).json({ error: 'Authentication verification failed.', code: 'AUTH_UNAVAILABLE' });
+    }
+  };
+
+  app.use('/api/investigate', requireAuthenticatedPreviewCaller);
+  app.use('/api/evidence/extract', requireAuthenticatedPreviewCaller);
 
   app.post('/api/investigate/chat', async (req, res) => {
     try {

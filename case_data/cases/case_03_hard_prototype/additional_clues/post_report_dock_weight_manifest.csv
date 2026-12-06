@@ -1,0 +1,4 @@
+timestamp_utc,dock_gate,manifest_id,carrier_or_signatory,item_description,scale_weight_kg,verification_note
+2026-11-04T16:35:00Z,CONSOLE-ANNEX-C,LOG-OVR-12,Ananya Krishnan,Disabled Annex C door alarm chime via Admin Override STF-301,0.0,Forensic console audit log recovered post-report
+2026-11-04T16:45:12Z,DOCK-WEST-SCALE,FRT-801,Vikramaditya Sen,Silver Pelican Case -> Physics Basement Storeroom,14.2,Matches granite optical calibration block returned & signed by Physics Tech at 16:51 UTC
+2026-11-04T17:12:50Z,DOCK-WEST-SCALE,CAT-Van3-CT03,Ananya Krishnan,Sealed Catering Crate #CT-03 (marked 'Tableware Return'),2.1,Exact weight of Aeris-7 optical gyro (1.6 kg) + decoy foam box (0.5 kg)

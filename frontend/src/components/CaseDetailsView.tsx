@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import type { InvestigationCase, ScreenId } from '../types/investigation';
+import { EmptyStatePanel, PendingAnalysisBadge } from './StatusFeedback';
 
 interface CaseDetailsViewProps {
   activeCase: InvestigationCase;
@@ -109,55 +110,74 @@ export const CaseDetailsView: React.FC<CaseDetailsViewProps> = ({ activeCase, on
           <div role="tabpanel" className="pt-5 grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg">
             <div className="lg:col-span-7 flex flex-col gap-gutter-sm">
               <h2 className="font-headline text-headline-md">Important Findings</h2>
-              <div className="rounded-sm border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
-                {activeCase.findings.map((f, idx) => (
-                  <div key={idx} className="p-4 flex flex-col gap-1">
-                    <div className="flex items-center justify-between">
-                      <span
-                        className={`font-label text-label-sm ${
-                          f.type === 'Verified Fact'
-                            ? 'text-verified'
-                            : f.type === 'Conflict Detected'
-                            ? 'text-contradiction'
-                            : 'text-warning'
-                        }`}
-                      >
-                        {f.type}
-                      </span>
-                      <span className="font-mono text-mono-sm text-light-primary dark:text-dark-primary">
-                        {f.refs}
-                      </span>
+              {activeCase.findings.length === 0 ? (
+                <div className="p-6 rounded-sm border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low flex flex-col gap-2">
+                  <PendingAnalysisBadge label="Findings Pending AI Extraction" />
+                  <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    Upload evidence files or start an investigation session to index verified findings and conflicts.
+                  </p>
+                </div>
+              ) : (
+                <div className="rounded-sm border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
+                  {activeCase.findings.map((f, idx) => (
+                    <div key={idx} className="p-4 flex flex-col gap-1">
+                      <div className="flex items-center justify-between">
+                        <span
+                          className={`font-label text-label-sm ${
+                            f.type === 'Verified Fact'
+                              ? 'text-verified'
+                              : f.type === 'Conflict Detected'
+                              ? 'text-contradiction'
+                              : 'text-warning'
+                          }`}
+                        >
+                          {f.type}
+                        </span>
+                        <span className="font-mono text-mono-sm text-light-primary dark:text-dark-primary">
+                          {f.refs}
+                        </span>
+                      </div>
+                      <p className="font-body text-body-md">{f.description}</p>
                     </div>
-                    <p className="font-body text-body-md">{f.description}</p>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="lg:col-span-5 flex flex-col gap-gutter-sm">
               <h2 className="font-headline text-headline-md">Suspects Snapshot</h2>
-              <div className="rounded-sm bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
-                {activeCase.suspects.map((s) => (
-                  <div key={s.id} className="p-4 flex items-center justify-between">
-                    <div>
-                      <p className="font-title text-title-md">{s.name}</p>
-                      <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                        {s.role} ·{' '}
-                        {s.conflictsCount > 0
-                          ? `${s.conflictsCount} Conflict${s.conflictsCount > 1 ? 's' : ''}`
-                          : `Alibi ${s.alibiStatus}`}
-                      </p>
+              {activeCase.suspects.length === 0 ? (
+                <EmptyStatePanel
+                  icon="person_search"
+                  title="No Suspects Added"
+                  description="Add persons of interest to track roles, alibis, and contradictions."
+                  actionLabel="Manage Suspects"
+                  onAction={() => onNavigate('suspects')}
+                />
+              ) : (
+                <div className="rounded-sm bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
+                  {activeCase.suspects.map((s) => (
+                    <div key={s.id} className="p-4 flex items-center justify-between">
+                      <div>
+                        <p className="font-title text-title-md">{s.name}</p>
+                        <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                          {s.role} ·{' '}
+                          {s.conflictsCount > 0
+                            ? `${s.conflictsCount} Conflict${s.conflictsCount > 1 ? 's' : ''}`
+                            : `Alibi ${s.alibiStatus}`}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onNavigate('suspects')}
+                        className="font-label text-label-md text-light-primary dark:text-dark-primary hover:underline"
+                      >
+                        Inspect
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => onNavigate('suspects')}
-                      className="font-label text-label-md text-light-primary dark:text-dark-primary hover:underline"
-                    >
-                      Inspect
-                    </button>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -174,27 +194,37 @@ export const CaseDetailsView: React.FC<CaseDetailsViewProps> = ({ activeCase, on
                 Open Evidence Explorer ({activeCase.docsCount} documents)
               </button>
             </div>
-            <div className="rounded-sm border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
-              {activeCase.evidence.map((ev) => (
-                <button
-                  key={ev.id}
-                  type="button"
-                  onClick={() => onNavigate('evidence-explorer', { evidenceId: ev.id })}
-                  className="w-full text-left p-4 hover:bg-light-surface-container dark:hover:bg-dark-surface-container flex items-center justify-between gap-4"
-                >
-                  <div>
-                    <span className="font-mono text-mono-sm text-light-primary dark:text-dark-primary">
-                      {ev.id} · {ev.fileType}
-                    </span>
-                    <p className="font-title text-title-md">{ev.fileName}</p>
-                    <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                      {ev.summary}
-                    </p>
-                  </div>
-                  <span className="font-mono text-mono-sm text-verified shrink-0">{ev.status}</span>
-                </button>
-              ))}
-            </div>
+            {activeCase.evidence.length === 0 ? (
+              <EmptyStatePanel
+                icon="upload_file"
+                title="No Evidence Documents Indexed"
+                description="Upload source logs, transcripts, or reports to begin forensic analysis."
+                actionLabel="Upload Evidence"
+                onAction={() => onNavigate('evidence-upload')}
+              />
+            ) : (
+              <div className="rounded-sm border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
+                {activeCase.evidence.map((ev) => (
+                  <button
+                    key={ev.id}
+                    type="button"
+                    onClick={() => onNavigate('evidence-explorer', { evidenceId: ev.id })}
+                    className="w-full text-left p-4 hover:bg-light-surface-container dark:hover:bg-dark-surface-container flex items-center justify-between gap-4"
+                  >
+                    <div>
+                      <span className="font-mono text-mono-sm text-light-primary dark:text-dark-primary">
+                        {ev.id} · {ev.fileType}
+                      </span>
+                      <p className="font-title text-title-md">{ev.fileName}</p>
+                      <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                        {ev.summary}
+                      </p>
+                    </div>
+                    <span className="font-mono text-mono-sm text-verified shrink-0">{ev.status}</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
 

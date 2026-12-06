@@ -1,0 +1,38 @@
+[
+  {
+    "name": "Ananya Krishnan",
+    "role": "Exhibition Logistics Lead",
+    "relationship_to_case": "Managed exhibition contractor badges, catering crates, and Annex C console schedules",
+    "claimed_alibi": "Coordinated catering setup near Auditorium Lobby from 16:30 to 17:45 UTC."
+  },
+  {
+    "name": "Kabir Bose",
+    "role": "External Hardware Sponsor Representative",
+    "relationship_to_case": "Sponsor representative for Nexus Photonics; hidden financial connection with Logistics Lead",
+    "claimed_alibi": "Attended sponsor VIP panel in Main Auditorium from 16:00 to 17:30 UTC."
+  },
+  {
+    "name": "Vikramaditya Sen",
+    "role": "Rival Lab Postdoc",
+    "relationship_to_case": "Publicly criticized Aeris-7 patent claims; seen carrying an aluminum Pelican case toward Dock West",
+    "claimed_alibi": "Returned a 14.2 kg optical table granite calibration block to Physics Basement via Dock West at 16:45 UTC."
+  },
+  {
+    "name": "Dr. Sunita Chatterjee",
+    "role": "Principal Investigator",
+    "relationship_to_case": "Owner of Aeris-7 prototype; locked it in Cleanroom Annex C at 14:30 UTC",
+    "claimed_alibi": "Delivered live keynote address on Main Auditorium Stage from 16:00 to 17:30 UTC."
+  },
+  {
+    "name": "Farhan Qureshi",
+    "role": "AV Lighting Engineer",
+    "relationship_to_case": "Traversed service corridor between Auditorium and Annex C at 16:20 UTC",
+    "claimed_alibi": "Operated stage lighting console continuously during keynote 16:00 to 17:30 UTC."
+  },
+  {
+    "name": "Elena Morales",
+    "role": "University Press Photographer",
+    "relationship_to_case": "Photographed Cleanroom Annex C glass showcase window at 16:50 UTC",
+    "claimed_alibi": "Covered exhibition press walk across Main Auditorium and Atrium."
+  }
+]

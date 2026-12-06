@@ -1,186 +1,211 @@
 import React, { useRef, useState } from 'react';
-import { investigationApi } from '../services/investigationApi';
+import type { WorkspaceDataMode } from '../hooks/useInvestigationWorkspace';
+import { backendApi } from '../services/backendApi';
+import type { ToastNotice } from '../types/api';
 import type {
   EvidenceDoc,
   InvestigationCase,
   ScreenId,
   TimelineEvent,
   UploadQueueItem,
-  VerificationStatus,
 } from '../types/investigation';
+import { EmptyStatePanel, ErrorBanner, PendingAnalysisBadge } from './StatusFeedback';
+
+const ALLOWED_EXTENSIONS = new Set(['.pdf', '.docx', '.txt', '.csv', '.json', '.eml', '.md', '.log']);
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 interface EvidenceUploadViewProps {
   activeCase: InvestigationCase;
+  dataMode?: WorkspaceDataMode;
   onAddQueueItem: (item: UploadQueueItem) => void;
   onUpdateQueueItem: (id: string, patch: Partial<UploadQueueItem>) => void;
   onCommitExtractedEvidence: (doc: EvidenceDoc, events: TimelineEvent[]) => void;
+  onRefreshCase?: (caseId: string) => Promise<void>;
+  onNotify?: (notice: Omit<ToastNotice, 'id'>) => void;
   onNavigate: (screen: ScreenId, options?: { evidenceId?: string }) => void;
 }
 
 export const EvidenceUploadView: React.FC<EvidenceUploadViewProps> = ({
   activeCase,
+  dataMode = 'live',
   onAddQueueItem,
   onUpdateQueueItem,
-  onCommitExtractedEvidence,
+  onRefreshCase,
+  onNotify,
   onNavigate,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const pendingFilesRef = useRef<Map<string, File>>(new Map());
   const [isDragging, setIsDragging] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [uploadPercent, setUploadPercent] = useState<number>(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [statusNote, setStatusNote] = useState<string | null>(null);
   const [showTextModal, setShowTextModal] = useState(false);
-  const [pasteFileName, setPasteFileName] = useState('CoatCheck_Lanyard_Receipt.pdf');
-  const [pasteContent, setPasteContent] = useState(
-    'COAT CHECK RECEIPT #088 — BLACKWOOD ESTATE GALA\n2026-11-28T20:52:10Z | LANYARD_BADGE_409 | CHECKED_IN | JULIAN MERCER\n2026-11-28T21:22:04Z | LANYARD_BADGE_409 | RETRIEVED | UNVERIFIED_GUEST'
-  );
+  const [pasteFileName, setPasteFileName] = useState('CoatCheck_Lanyard_Receipt.txt');
+  const [pasteContent, setPasteContent] = useState('');
+  const [sourceCategory, setSourceCategory] = useState('Document');
+  const [suspectName, setSuspectName] = useState('Unidentified');
+  const [locationName, setLocationName] = useState('Unspecified');
+
+  const validateFile = (file: File): string | null => {
+    const idx = file.name.lastIndexOf('.');
+    const ext = idx >= 0 ? file.name.slice(idx).toLowerCase() : '';
+    if (!ALLOWED_EXTENSIONS.has(ext)) {
+      return `Unsupported file type '${ext || 'none'}' for ${file.name}. Allowed: .pdf, .docx, .txt, .csv, .json, .eml, .md, .log.`;
+    }
+    if (file.size === 0) {
+      return `File '${file.name}' is empty (0 bytes).`;
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      return `File '${file.name}' exceeds the 10 MB upload limit.`;
+    }
+    return null;
+  };
 
   const handleFilesSelected = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
     setErrorMsg(null);
+    const errors: string[] = [];
+    let queued = 0;
+
     for (const file of Array.from(files)) {
-      const ext = file.name.split('.').pop()?.toUpperCase() || 'TXT';
-      let rawText = '';
-      try {
-        rawText = await file.text();
-      } catch {
-        rawText = `Binary or structured document ${file.name} (${file.size} bytes)`;
+      const validationErr = validateFile(file);
+      if (validationErr) {
+        errors.push(validationErr);
+        continue;
       }
-      const newItem: UploadQueueItem = {
-        id: `UQ-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+
+      const ext = file.name.split('.').pop()?.toUpperCase() || 'TXT';
+      const itemId = `UQ-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+      pendingFilesRef.current.set(itemId, file);
+
+      onAddQueueItem({
+        id: itemId,
         fileName: file.name,
         fileType: ext,
-        progress: 25,
+        progress: 0,
         status: 'Extracting',
-        uploadDate: 'Dec 03, 2026',
-        extractionSummary: 'Queued for extraction...',
-        rawContent: rawText.slice(0, 12000),
-      };
-      onAddQueueItem(newItem);
+        uploadDate: new Date().toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }),
+        extractionSummary: 'Validated · Ready to upload',
+      });
+      queued += 1;
     }
-    setStatusNote(`Queued ${files.length} file(s). Click "Process Evidence" to run extraction.`);
+
+    if (errors.length > 0) {
+      setErrorMsg(errors.join(' '));
+    }
+    if (queued > 0) {
+      setStatusNote(`Queued ${queued} file(s). Click "Process Evidence" to upload to ${activeCase.id}.`);
+    }
   };
 
   const handlePasteSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!pasteFileName.trim() || !pasteContent.trim()) return;
-    const ext = pasteFileName.split('.').pop()?.toUpperCase() || 'TXT';
+    const cleanName = pasteFileName.trim();
+    const cleanContent = pasteContent.trim();
+    if (!cleanName || !cleanContent) {
+      setErrorMsg('Document filename and text content are required.');
+      return;
+    }
+
+    const file = new File([cleanContent], cleanName, { type: 'text/plain' });
+    const validationErr = validateFile(file);
+    if (validationErr) {
+      setErrorMsg(validationErr);
+      return;
+    }
+
+    const ext = cleanName.split('.').pop()?.toUpperCase() || 'TXT';
+    const itemId = `UQ-${Date.now()}`;
+    pendingFilesRef.current.set(itemId, file);
+
     onAddQueueItem({
-      id: `UQ-${Date.now()}`,
-      fileName: pasteFileName.trim(),
+      id: itemId,
+      fileName: cleanName,
       fileType: ext,
-      progress: 35,
+      progress: 0,
       status: 'Extracting',
-      uploadDate: 'Dec 03, 2026',
-      extractionSummary: 'Queued for extraction...',
-      rawContent: pasteContent.trim(),
+      uploadDate: new Date().toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }),
+      extractionSummary: 'Validated · Ready to upload',
+      rawContent: cleanContent,
     });
     setShowTextModal(false);
-    setStatusNote(`Added ${pasteFileName.trim()} to queue. Click "Process Evidence" to extract claims.`);
+    setErrorMsg(null);
+    setStatusNote(`Queued ${cleanName}. Click "Process Evidence" to upload.`);
   };
 
   const processQueue = async () => {
-    const pending = activeCase.uploadQueue.filter(
-      (q) => q.status === 'Extracting' && q.rawContent
+    const pendingItems = activeCase.uploadQueue.filter(
+      (q) => q.status === 'Extracting' && pendingFilesRef.current.has(q.id)
     );
-    if (pending.length === 0) {
-      setStatusNote('All queued documents with readable content are already processed.');
+    if (pendingItems.length === 0) {
+      setStatusNote('Select or paste files first to upload them to the backend.');
+      return;
+    }
+
+    if (dataMode === 'demo') {
+      setErrorMsg('File upload persistence requires live FastAPI mode. Exit Demo Mode to upload evidence.');
       return;
     }
 
     setIsProcessing(true);
+    setUploadPercent(0);
     setErrorMsg(null);
     setStatusNote(null);
 
+    const filesToUpload = pendingItems
+      .map((item) => pendingFilesRef.current.get(item.id))
+      .filter((f): f is File => Boolean(f));
+
+    for (const item of pendingItems) {
+      onUpdateQueueItem(item.id, { progress: 15, extractionSummary: 'Uploading to FastAPI...' });
+    }
+
     try {
-      let processedCount = 0;
-      for (let i = 0; i < pending.length; i++) {
-        const item = pending[i];
-        onUpdateQueueItem(item.id, { progress: 65, extractionSummary: 'Running AI claim extraction...' });
+      const result = await backendApi.uploadEvidenceFiles(activeCase.id, filesToUpload, {
+        source_category: sourceCategory,
+        suspect: suspectName,
+        location: locationName,
+        onProgress: (pct) => {
+          setUploadPercent(pct);
+          for (const item of pendingItems) {
+            onUpdateQueueItem(item.id, { progress: pct });
+          }
+        },
+      });
 
-        let data;
-        try {
-          data = await investigationApi.extractEvidence({
-            caseTitle: `${activeCase.id}: ${activeCase.title}`,
-            fileName: item.fileName,
-            fileType: item.fileType,
-            rawContent: item.rawContent || '',
-          });
-        } catch (err) {
-          const message = err instanceof Error ? err.message : 'Extraction failed';
-          onUpdateQueueItem(item.id, {
-            status: 'Error',
+      result.uploaded.forEach((doc, idx) => {
+        const queueItem = pendingItems[idx];
+        if (queueItem) {
+          pendingFilesRef.current.delete(queueItem.id);
+          onUpdateQueueItem(queueItem.id, {
+            status: 'Completed',
             progress: 100,
-            extractionSummary: message,
+            linkedEvId: doc.id,
+            extractionSummary: `${doc.id} stored (${doc.byte_size} bytes) · ${result.ai_extraction_status}`,
           });
-          throw err;
         }
+      });
 
-        const nextNum = activeCase.evidence.length + processedCount + 36;
-        const newEvId = `EV-${String(nextNum).padStart(3, '0')}`;
-
-        const validVerifications: VerificationStatus[] = [
-          'verified',
-          'witness',
-          'conflicting',
-          'approximate',
-          'unknown',
-        ];
-
-        const newDoc: EvidenceDoc = {
-          id: newEvId,
-          fileName: item.fileName,
-          fileType: item.fileType,
-          sourceCategory:
-            item.fileType === 'CSV'
-              ? 'CSV Access Log'
-              : item.fileType === 'EML'
-              ? 'Email'
-              : item.fileType === 'JSON'
-              ? 'JSON Telemetry'
-              : 'PDF Interview',
-          status:
-            data.sourceStatus === 'Witness Claim'
-              ? 'Witness Claim'
-              : data.sourceStatus === 'Forensic Assay'
-              ? 'Forensic Assay'
-              : 'Verified',
-          summary: data.summary || `${item.fileName} · ${(data.extractedClaims || []).length} claims`,
-          suspect: data.suspect || 'Unidentified',
-          location: data.location || 'Estate Grounds',
-          date: '2026-11-28',
-          rawLines: (item.rawContent || '').split('\n').slice(0, 10),
-          extractedClaims: data.extractedClaims || [],
-        };
-
-        const newEvents: TimelineEvent[] = (data.timelineEvents || []).map(
-          (ev: { time: string; title: string; actor: string; location: string; verification: string }, idx: number) => ({
-            id: `TL-${Date.now()}-${idx}`,
-            dateLabel: 'Nov 28',
-            timeLabel: ev.time || 'Unknown',
-            title: ev.title,
-            actor: ev.actor || newDoc.suspect,
-            location: ev.location || newDoc.location,
-            verification: validVerifications.includes(ev.verification as VerificationStatus)
-              ? (ev.verification as VerificationStatus)
-              : 'verified',
-            evidenceId: newEvId,
-          })
-        );
-
-        onCommitExtractedEvidence(newDoc, newEvents);
-        onUpdateQueueItem(item.id, {
-          status: 'Completed',
-          progress: 100,
-          linkedEvId: newEvId,
-          extractionSummary: `${newDoc.extractedClaims.length} claims, ${newEvents.length} events (${newEvId})`,
-        });
-        processedCount += 1;
-      }
-
-      setStatusNote(`Processed ${processedCount} document(s) and indexed immutable EV-IDs.`);
+      await onRefreshCase?.(activeCase.id);
+      setStatusNote(result.message);
+      onNotify?.({
+        tone: 'success',
+        title: 'Evidence Uploaded',
+        message: `${result.uploaded.length} file(s) persisted to ${activeCase.id}.`,
+      });
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to process evidence.');
+      const message = err instanceof Error ? err.message : 'Failed to upload evidence.';
+      for (const item of pendingItems) {
+        onUpdateQueueItem(item.id, {
+          status: 'Error',
+          progress: 100,
+          extractionSummary: message,
+        });
+      }
+      setErrorMsg(message);
+      onNotify?.({ tone: 'error', title: 'Upload Failed', message });
     } finally {
       setIsProcessing(false);
     }
@@ -191,7 +216,7 @@ export const EvidenceUploadView: React.FC<EvidenceUploadViewProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
         <div>
           <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase">
-            Ingestion Pipeline
+            Ingestion Pipeline · {activeCase.id}
           </span>
           <h1 className="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
             Evidence Upload &amp; Extraction
@@ -202,8 +227,8 @@ export const EvidenceUploadView: React.FC<EvidenceUploadViewProps> = ({
             ref={fileInputRef}
             type="file"
             multiple
-            accept=".pdf,.docx,.txt,.csv,.json,.eml"
-            onChange={(e) => handleFilesSelected(e.target.files)}
+            accept=".pdf,.docx,.txt,.csv,.json,.eml,.md,.log"
+            onChange={(e) => void handleFilesSelected(e.target.files)}
             className="hidden"
           />
           <button
@@ -223,22 +248,52 @@ export const EvidenceUploadView: React.FC<EvidenceUploadViewProps> = ({
           <button
             type="button"
             disabled={isProcessing}
-            onClick={processQueue}
+            onClick={() => void processQueue()}
             className="px-3 py-1.5 rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md disabled:opacity-60"
           >
-            {isProcessing ? 'Processing...' : 'Process Evidence'}
+            {isProcessing ? `Uploading (${uploadPercent}%)...` : 'Process Evidence'}
           </button>
         </div>
       </div>
 
-      {errorMsg && (
-        <div className="p-3 rounded-sm bg-contradiction-container/40 border border-contradiction text-on-contradiction-container font-body text-body-sm">
-          {errorMsg}
-        </div>
-      )}
+      {/* Upload Metadata Bar */}
+      <section
+        aria-label="Upload metadata"
+        className="p-3 rounded-sm bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm"
+      >
+        <input
+          type="text"
+          value={sourceCategory}
+          onChange={(e) => setSourceCategory(e.target.value)}
+          placeholder="Source Category (e.g. Access Log)"
+          aria-label="Source Category"
+          className="px-3 py-1.5 rounded-sm bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-body-sm"
+        />
+        <input
+          type="text"
+          value={suspectName}
+          onChange={(e) => setSuspectName(e.target.value)}
+          placeholder="Associated Suspect"
+          aria-label="Associated Suspect"
+          className="px-3 py-1.5 rounded-sm bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-body-sm"
+        />
+        <input
+          type="text"
+          value={locationName}
+          onChange={(e) => setLocationName(e.target.value)}
+          placeholder="Location"
+          aria-label="Evidence Location"
+          className="px-3 py-1.5 rounded-sm bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-body-sm"
+        />
+      </section>
+
+      {errorMsg && <ErrorBanner message={errorMsg} onDismiss={() => setErrorMsg(null)} />}
       {statusNote && (
-        <div className="p-3 rounded-sm bg-verified-container/40 border border-verified text-on-verified-container font-body text-body-sm flex items-center justify-between gap-2">
-          <span>{statusNote}</span>
+        <div className="p-3 rounded-sm bg-verified-container/40 border border-verified text-on-verified-container font-body text-body-sm flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span>{statusNote}</span>
+            <PendingAnalysisBadge label="AI Extraction: PENDING_AI_ENGINE" />
+          </div>
           <button
             type="button"
             onClick={() => onNavigate('evidence-explorer')}
@@ -246,6 +301,15 @@ export const EvidenceUploadView: React.FC<EvidenceUploadViewProps> = ({
           >
             View in Explorer
           </button>
+        </div>
+      )}
+
+      {isProcessing && (
+        <div className="w-full h-2 rounded-full bg-light-surface-container-highest dark:bg-dark-surface-container-highest overflow-hidden">
+          <div
+            className="h-full bg-cyan-accent transition-all duration-150"
+            style={{ width: `${uploadPercent}%` }}
+          />
         </div>
       )}
 
@@ -273,85 +337,81 @@ export const EvidenceUploadView: React.FC<EvidenceUploadViewProps> = ({
         </span>
         <h2 className="font-title text-title-md">Drop evidence documents to assign immutable EV-IDs</h2>
         <p className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-          Supported: PDF · DOCX · TXT · CSV · JSON · EML (Email text)
+          Supported: PDF · TXT · CSV · JSON · MD · LOG (Max 10 MB per file)
         </p>
       </section>
 
-      <section
-        aria-label="Evidence ingestion queue"
-        className="w-full overflow-x-auto rounded-sm border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low"
-      >
-        <table className="w-full text-left border-collapse">
-          <thead className="bg-light-surface-container dark:bg-dark-surface-container border-b border-light-outline-variant dark:border-dark-outline-variant">
-            <tr>
-              <th className="px-4 py-2.5 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                File Name
-              </th>
-              <th className="px-4 py-2.5 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Type
-              </th>
-              <th className="px-4 py-2.5 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Progress
-              </th>
-              <th className="px-4 py-2.5 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Status
-              </th>
-              <th className="px-4 py-2.5 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Upload Date
-              </th>
-              <th className="px-4 py-2.5 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Extraction
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
-            {activeCase.uploadQueue.map((item) => (
-              <tr key={item.id} className="hover:bg-light-surface-container dark:hover:bg-dark-surface-container">
-                <td className="px-4 py-3 font-body text-body-md">
-                  {item.linkedEvId ? (
-                    <button
-                      type="button"
-                      onClick={() => onNavigate('evidence-explorer', { evidenceId: item.linkedEvId })}
-                      className="text-light-primary dark:text-dark-primary hover:underline text-left"
+      {activeCase.uploadQueue.length === 0 ? (
+        <EmptyStatePanel
+          icon="queue"
+          title="Upload Queue Empty"
+          description="Select one or more evidence files above or paste raw text to begin ingestion."
+        />
+      ) : (
+        <section
+          aria-label="Evidence ingestion queue"
+          className="w-full overflow-x-auto rounded-sm border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low"
+        >
+          <table className="w-full text-left border-collapse">
+            <thead className="bg-light-surface-container dark:bg-dark-surface-container border-b border-light-outline-variant dark:border-dark-outline-variant">
+              <tr>
+                <th className="px-4 py-2.5 font-label text-label-sm">File Name</th>
+                <th className="px-4 py-2.5 font-label text-label-sm">Type</th>
+                <th className="px-4 py-2.5 font-label text-label-sm">Progress</th>
+                <th className="px-4 py-2.5 font-label text-label-sm">Status</th>
+                <th className="px-4 py-2.5 font-label text-label-sm">Upload Date</th>
+                <th className="px-4 py-2.5 font-label text-label-sm">Extraction / Engine State</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
+              {activeCase.uploadQueue.map((item) => (
+                <tr key={item.id} className="hover:bg-light-surface-container dark:hover:bg-dark-surface-container">
+                  <td className="px-4 py-3 font-body text-body-md">
+                    {item.linkedEvId ? (
+                      <button
+                        type="button"
+                        onClick={() => onNavigate('evidence-explorer', { evidenceId: item.linkedEvId })}
+                        className="text-light-primary dark:text-dark-primary hover:underline text-left"
+                      >
+                        {item.fileName}
+                      </button>
+                    ) : (
+                      item.fileName
+                    )}
+                  </td>
+                  <td className="px-4 py-3 font-mono text-mono-sm">{item.fileType}</td>
+                  <td className="px-4 py-3 font-mono text-mono-sm tabular-nums">{item.progress}%</td>
+                  <td className="px-4 py-3">
+                    <span
+                      className={`px-2 py-0.5 rounded-sm font-label text-label-sm ${
+                        item.status === 'Completed'
+                          ? 'bg-verified-container text-on-verified-container'
+                          : item.status === 'Extracting'
+                          ? 'bg-warning-container text-on-warning-container'
+                          : 'bg-contradiction-container text-on-contradiction-container'
+                      }`}
                     >
-                      {item.fileName}
-                    </button>
-                  ) : (
-                    item.fileName
-                  )}
-                </td>
-                <td className="px-4 py-3 font-mono text-mono-sm">{item.fileType}</td>
-                <td className="px-4 py-3 font-mono text-mono-sm tabular-nums">{item.progress}%</td>
-                <td className="px-4 py-3">
-                  <span
-                    className={`px-2 py-0.5 rounded-sm font-label text-label-sm ${
+                      {item.status}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 font-mono text-mono-sm tabular-nums">{item.uploadDate}</td>
+                  <td
+                    className={`px-4 py-3 font-body text-body-sm ${
                       item.status === 'Completed'
-                        ? 'bg-verified-container text-on-verified-container'
+                        ? 'text-verified'
                         : item.status === 'Extracting'
-                        ? 'bg-warning-container text-on-warning-container'
-                        : 'bg-contradiction-container text-on-contradiction-container'
+                        ? 'text-warning'
+                        : 'text-contradiction'
                     }`}
                   >
-                    {item.status}
-                  </span>
-                </td>
-                <td className="px-4 py-3 font-mono text-mono-sm tabular-nums">{item.uploadDate}</td>
-                <td
-                  className={`px-4 py-3 font-body text-body-sm ${
-                    item.status === 'Completed'
-                      ? 'text-verified'
-                      : item.status === 'Extracting'
-                      ? 'text-warning'
-                      : 'text-contradiction'
-                  }`}
-                >
-                  {item.extractionSummary}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
+                    {item.extractionSummary}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
 
       {showTextModal && (
         <div
@@ -374,7 +434,7 @@ export const EvidenceUploadView: React.FC<EvidenceUploadViewProps> = ({
                 type="text"
                 value={pasteFileName}
                 onChange={(e) => setPasteFileName(e.target.value)}
-                placeholder="Document filename (e.g. Receipt.pdf)"
+                placeholder="Document filename (e.g. Transcript.txt)"
                 className="w-full px-3 py-2 rounded-sm bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-body-md"
               />
               <textarea

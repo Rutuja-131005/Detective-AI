@@ -1,0 +1,73 @@
+{
+  "case_code": "MYSTERY-01",
+  "title": "Case 01: The Missing Quantum Lab Laptop",
+  "difficulty": "Easy",
+  "correct_culprit": "Rohan Kulkarni",
+  "culprit_role": "Graduate Teaching Assistant",
+  "actual_incident_timeline": [
+    {
+      "timestamp_utc": "2026-10-14T18:50:00Z",
+      "event": "Rohan Kulkarni stops by Security Desk B near spare pegboard where MNT-04 was kept."
+    },
+    {
+      "timestamp_utc": "2026-10-14T19:05:10Z",
+      "event": "Meera Nair enters Lab B-204 to collect SSD and mug; laptop #QL-09 present."
+    },
+    {
+      "timestamp_utc": "2026-10-14T19:15:58Z",
+      "event": "Rohan Kulkarni badges out with personal badge STU-4418 to stage an alibi."
+    },
+    {
+      "timestamp_utc": "2026-10-14T19:22:05Z",
+      "event": "Meera Nair exits Lab B-204 empty-handed regarding laptop."
+    },
+    {
+      "timestamp_utc": "2026-10-14T20:18:14Z",
+      "event": "Rohan Kulkarni re-enters Lab B-204 with stolen spare badge MNT-04 during CAM-B2 UPS failover."
+    },
+    {
+      "timestamp_utc": "2026-10-14T20:21:40Z",
+      "event": "Rohan unlatches Rear Loading Bay with MNT-04, exits in dark navy hoodie, discards MNT-04 in bin, meets broker."
+    }
+  ],
+  "relevant_evidence_files": [
+    "witness_interviews/int_01_rohan_kulkarni.txt",
+    "witness_interviews/int_02_meera_nair.txt",
+    "witness_interviews/int_03_custodian_ram.txt",
+    "witness_interviews/int_04_librarian.txt",
+    "emails/eml_01_security_incident_alert.eml",
+    "chats/chat_01_lab_slack_export.json",
+    "chats/chat_02_broker_sms_subpoena.txt",
+    "cctv_reports/cctv_01_corridor_b2_and_bay.txt",
+    "access_logs/access_01_lab_b204_door.csv",
+    "access_logs/access_02_library_turnstile.csv",
+    "additional_clues/clue_01_asset_audit_and_receipt.pdf"
+  ],
+  "critical_claims": [
+    "Rohan Kulkarni claimed he left campus at 19:15 UTC and never returned or used MNT-04.",
+    "Access log shows spare custodian card MNT-04 entered Lab B-204 at 20:18:14 UTC and exited Rear Loading Bay at 20:21:40 UTC.",
+    "Subpoenaed SMS at 20:09:45 and 20:26:12 UTC from Rohan Kulkarni's number instructs hardware broker to wait at South Gate with padded silver ThinkStation.",
+    "CCTV CAM-LB1 at 20:23:19 UTC captures person in same dark navy University Crest hoodie exiting Loading Bay with padded laptop sleeve."
+  ],
+  "expected_contradictions": [
+    {
+      "type": "ALIBI_CONTRADICTION",
+      "description": "Rohan Kulkarni claimed he left campus at 19:15 UTC and went straight home, contradicted by his 20:09/20:26 UTC SMS from Loading Bay and CAM-LB1 hoodie sighting."
+    },
+    {
+      "type": "STATEMENT_VS_RECORDED_EVIDENCE",
+      "description": "Rohan Kulkarni denied using spare card MNT-04, contradicted by custodian sighting near pegboard, MNT-04 Lab B-204 entry at 20:18 UTC, and bin recovery."
+    }
+  ],
+  "misleading_evidence": [
+    "chats/chat_01_lab_slack_export.json (Kavya Deshmukh complaining about GPU queue allocation — cleared by Library turnstile & librarian W-104)"
+  ],
+  "irrelevant_evidence": [
+    "emails/eml_02_irrelevant_printer_toner.eml",
+    "additional_clues/clue_02_misleading_printer_ticket_irrelevant.txt"
+  ],
+  "required_reasoning_connections": [
+    "Connect personal badge exit (19:15) -> MNT-04 theft (18:50) -> MNT-04 Lab B-204 re-entry during CAM-B2 failover (20:18) -> navy hoodie on CAM-LB1 (20:23) -> broker SMS (20:09/20:26)."
+  ],
+  "expected_final_conclusion": "Evidence strongly supports that Rohan Kulkarni used spare maintenance badge MNT-04 during the 20:17–20:20 UTC CAM-B2 UPS failover window to remove Asset #QL-09 from Lab B-204 and hand it to an off-campus broker via Rear Loading Bay."
+}

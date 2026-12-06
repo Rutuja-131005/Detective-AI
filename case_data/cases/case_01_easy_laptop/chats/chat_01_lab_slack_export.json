@@ -1,0 +1,20 @@
+[
+  {
+    "timestamp_utc": "2026-10-12T15:10:00Z",
+    "channel": "#vision-lab",
+    "sender": "Kavya Deshmukh",
+    "message": "Frustrating that #QL-09 priority queue bumped my render job again right before Friday's demo."
+  },
+  {
+    "timestamp_utc": "2026-10-14T19:29:00Z",
+    "channel": "#study-group",
+    "sender": "Meera Nair",
+    "message": "Just reached Westgate Cafe, hopping onto the Zoom call now with latte in hand."
+  },
+  {
+    "timestamp_utc": "2026-10-14T20:10:00Z",
+    "channel": "#direct-msg",
+    "sender": "Rohan Kulkarni",
+    "message": "Wait 10 mins at the South Gate service alley—bringing the silver ThinkStation in a padded sleeve, cash only."
+  }
+]

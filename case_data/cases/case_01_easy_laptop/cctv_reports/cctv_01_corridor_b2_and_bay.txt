@@ -1,0 +1,8 @@
+CCTV FORENSIC SUMMARY — ENGINEERING BLOCK B
+Reviewed Cameras: CAM-B2 (Second Floor Corridor outside Lab B-204), CAM-LB1 (Rear Loading Bay Exit), CAM-NG1 (North Campus Gate)
+
+- 2026-10-14 18:44:10 UTC | CAM-NG1: Lab Technician Arjun Verma exits North Campus Gate carrying tool backpack. Does not re-enter.
+- 2026-10-14 19:05:12 UTC | CAM-B2: Meera Nair walks into Lab B-204 empty-handed; exits at 19:22:08 UTC carrying small SSD pouch and steel mug (laptop NOT in her possession).
+- 2026-10-14 19:16:04 UTC | CAM-B2: Rohan Kulkarni exits Lab B-204 wearing dark navy hoodie and appears to walk toward stairwell.
+- 2026-10-14 20:17:00 to 20:20:00 UTC | CAM-B2: Camera experienced 3-minute scheduled UPS failover blank screen (dark frame).
+- 2026-10-14 20:23:19 UTC | CAM-LB1: Unidentified person wearing exact same dark navy hoodie with white University Crest sleeve exits Rear Loading Bay holding a padded laptop sleeve and drops an object near the recycling bin.

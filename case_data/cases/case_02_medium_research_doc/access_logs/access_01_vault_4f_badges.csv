@@ -1,0 +1,6 @@
+timestamp_utc,door_id,badge_id,holder_name,direction,notes
+2026-10-21T18:08:15Z,LOBBY-OUT,VIS-088,Priya Iyer,EXIT,Verified airport taxi pickup outside gate
+2026-10-21T18:34:50Z,VAULT-4F,EMP-102,Devraj Menon,ENTER,Accompanied by A. Joshi & R. Sen
+2026-10-21T18:49:10Z,VAULT-4F,EMP-102,Devraj Menon,EXIT,Exited campus at 18:55 UTC
+2026-10-21T20:05:11Z,VAULT-4F,EMP-214,Neha Kapoor,ENTER,Used badge EMP-214 after hours despite paper clipboard claiming 19:20 exit
+2026-10-21T20:26:03Z,VAULT-4F,EMP-214,Neha Kapoor,EXIT,Exited toward Stairwell B (bypassed main lobby)

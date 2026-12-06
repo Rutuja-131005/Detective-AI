@@ -4,7 +4,7 @@ from typing import Any, Dict, Optional
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 logger = logging.getLogger("ai_detective.exceptions")
 
@@ -49,6 +49,17 @@ def register_exception_handlers(app: FastAPI) -> None:
                 "error": "Request validation failed.",
                 "code": "VALIDATION_ERROR",
                 "details": exc.errors(),
+            },
+        )
+
+    @app.exception_handler(IntegrityError)
+    async def handle_integrity_error(_request: Request, exc: IntegrityError) -> JSONResponse:
+        logger.warning("Database integrity conflict: %s", type(exc).__name__)
+        return JSONResponse(
+            status_code=status.HTTP_409_CONFLICT,
+            content={
+                "error": "Resource conflicts with an existing record or violates a constraint.",
+                "code": "DATA_INTEGRITY_CONFLICT",
             },
         )
 

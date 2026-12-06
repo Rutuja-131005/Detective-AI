@@ -1,0 +1,5 @@
+WITNESS INTERVIEW TRANSCRIPT — W-302
+Subject: Auditorium Stage Manager & Panel Video Sync
+Date: 2026-11-05T09:15:00Z
+
+Dr. Sunita Chatterjee stood on the Main Auditorium Stage live-streamed from 16:00 to 17:30 UTC without leaving the podium. AV Engineer Farhan Qureshi operated DMX lighting console cues uninterrupted from 15:58 to 17:32 UTC after fetching a spare XLR cable at 16:20 UTC.

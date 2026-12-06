@@ -1,0 +1,3 @@
+CCTV REPORT — VAULT 4F CORRIDOR (CAM-4F UNCORRECTED OVERLAY)
+- Overlay 19:44:20 [RAW UNCORRECTED DVR CLOCK]: Figure in grey lab coat enters Vault 4F alongside two individuals carrying cryo-trays. Note: IT NetOps memo confirms CAM-4F overlay runs +60 minutes fast (actual UTC = 18:44:20 UTC, matching Devraj Menon & chemists).
+- Note on Exit Stairwell B (CAM-ST2, NTP-synced): At 20:28:40 UTC, an individual carrying a slim leather satchel with edge badge 'NK' exits Stairwell B toward Basement Parking B2 without passing Lobby Desk.

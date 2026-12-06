@@ -1,0 +1,14 @@
+[
+  {
+    "timestamp_utc": "2026-11-04T16:34:00Z",
+    "channel": "#exhibition-ops",
+    "sender": "Ananya Krishnan",
+    "message": "Silencing Cleanroom Annex C door chime temporarily so VIP keynote audio doesn't pick up hallway beeps."
+  },
+  {
+    "timestamp_utc": "2026-11-04T17:10:00Z",
+    "channel": "#catering-dock",
+    "sender": "Ananya Krishnan",
+    "message": "Loading reserved VIP gift crate #CT-03 onto Catering Van #3 now. Driver cleared to roll at 17:15 UTC."
+  }
+]

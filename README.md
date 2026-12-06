@@ -1,124 +1,75 @@
 # AI Detective
 
-A full-stack forensic investigation workbench for managing case dossiers, ingesting evidence documents, analyzing timelines, detecting claim contradictions, mapping entity connections, and compiling evidence-backed reports.
+A full-stack forensic investigation workbench that ingests multi-format evidence, extracts structured people/locations/events/claims with source provenance, builds UTC timelines, detects cross-document contradictions, evaluates suspects with transparent 6-factor confidence rubrics, answers investigator questions via citation-grounded hybrid RAG, compiles 15-section versioned dossiers (with PDF export), and supports post-report reinvestigation.
+
+## Features
+
+- **Multi-Format Evidence Ingestion**: Validates and parses `.pdf`, `.docx`, `.txt`, `.csv`, `.json`, `.eml`, `.md`, and `.log` files preserving page, line, paragraph, and CSV row coordinates (`POST /api/cases/{case_id}/evidence/upload`).
+- **Chronological Timeline Engine**: Normalizes timestamps to UTC while preserving uncertainty and conflict flags rather than inventing missing times (`GET /api/cases/{case_id}/timeline/grouped`).
+- **Contradiction Detection**: Evaluates 8 forensic categories (`TIME_CONTRADICTION`, `ALIBI_CONTRADICTION`, `IDENTITY_CONTRADICTION`, `STATEMENT_VS_RECORDED_EVIDENCE`, etc.) with clock-drift, sequential transition, asset-token, and hearsay safeguards.
+- **Entity & Findings Connections**: Builds 3-tier `Actor -> Event -> Source Document` graphs and prioritized case findings (`GET /api/cases/{case_id}/connections`, `GET /api/cases/{case_id}/findings`).
+- **Hybrid RAG Investigation Chat**: Combines vector similarity, keyword matching, metadata filtering, and backend citation stripping (`INSUFFICIENT_EVIDENCE` guard when evidence is absent).
+- **10-Dimension Suspect Evaluation**: Tracks motive, opportunity, access, alibis, duplicate source collapsing, and an explainable 6-factor confidence rubric (`Inconclusive` calibration on sparse data).
+- **14-Step Orchestrator & Versioned Reports**: Persists `investigation_reasoning_steps`, compiles 15-section reports (`v1.0`, PDF export), and supports delta reinvestigation (`v2.0` preserving `v1.0`).
+- **Three Benchmark Mystery Cases & Evaluation Suite**: Includes Easy, Medium, and Hard cases (`case_data/cases/`) with isolated answer keys (`evaluation/answer_keys/`) and 12 automated edge-case checks.
 
 ## Tech Stack
 
 - **Frontend (`frontend/`)**: React 19, TypeScript, Vite, Tailwind CSS v4, React Router, Axios, Vitest
-- **Backend (`backend/`)**: Python 3.11+, FastAPI, Pydantic v2, SQLAlchemy 2.0, PostgreSQL + `pgvector` (when available), Pytest
-- **Preview Proxy (`server.ts`)**: Express server on port `3000` with explicit-origin CORS, centralized error handling, server-side Gemini analysis routes, and FastAPI reverse-proxy support
+- **Backend (`backend/`)**: Python 3.11+, FastAPI, Pydantic v2, SQLAlchemy 2.0, Alembic, PostgreSQL + `pgvector` (with automatic SQLite fallback locally), Pytest
+- **Preview Proxy (`server.ts`)**: Express server on port `3000` with explicit-origin CORS and FastAPI reverse-proxy support
+- **Containerization**: `backend/Dockerfile`, `frontend/Dockerfile`, `frontend/nginx.conf`, `docker-compose.yml`
 
-## Project Structure
+## Setup & Running Locally
 
-```text
-ai-detective/
-├── frontend/                  # Standalone React + Vite + TypeScript frontend (shared with root preview)
-│   └── src/
-│       ├── assets/            # Brand metadata & static assets
-│       ├── components/        # Preserved Google Stitch UI components + error boundary
-│       ├── data/              # Seed demonstration cases
-│       ├── hooks/             # Workspace state context & theme hooks
-│       ├── layouts/           # WorkspaceLayout (sticky header + routed outlet)
-│       ├── pages/             # 12 React Router screens
-│       ├── services/          # Axios HTTP client & typed API service layer
-│       ├── styles/            # Tailwind v4 @theme Stitch design tokens
-│       ├── tests/             # Vitest test suite
-│       └── types/             # TypeScript domain types
-├── backend/                   # Python FastAPI + SQLAlchemy + PostgreSQL/pgvector backend
-│   ├── app/
-│   │   ├── api/               # REST routers (/api/health, /api/cases, /api/cases/{id}/evidence)
-│   │   ├── core/              # Pydantic settings, CORS, logging, error handlers
-│   │   ├── database/          # SQLAlchemy engine/session + pgvector support
-│   │   ├── models/            # ORM models (Case, EvidenceDocument, TimelineEvent, Contradiction, Suspect)
-│   │   ├── schemas/           # Pydantic v2 validation schemas
-│   │   └── services/          # Database services and health probes
-│   └── tests/                 # Pytest + FastAPI TestClient suite
-├── docs/                      # Architecture, API spec, and Stitch UI preservation guide
-├── case_data/                 # Sanitized demo fixtures & git-ignored private upload folder
-├── evaluation/                # Grounding rubric & synthetic evaluation benchmarks
-├── docker-compose.yml         # PostgreSQL 16 + pgvector container
-├── server.ts                  # Root Express preview server (port 3000)
-├── .env.example               # Sanitized root environment template
-└── .gitignore                 # Blocks secrets, .env files, credentials & private uploads
-```
+### 1. Environment Configuration
+Copy `.env.example` -> `.env` and `backend/.env.example` -> `backend/.env`.
+- Keep `REQUIRE_AUTH="false"` for frictionless local single-user use, or set `REQUIRE_AUTH="true"` for JWT + RBAC protection.
+- Keep `ENABLE_LOCAL_AI_FALLBACK="true"` so local extraction, embeddings, contradiction checks, and RAG continue working even if no live cloud LLM key is configured.
 
-## Quick Start
-
-### 1. Environment Variables
-
-Copy the example files and populate your local values (never commit `.env` files):
-
-```bash
-cp .env.example .env
-cp frontend/.env.example frontend/.env
-cp backend/.env.example backend/.env
-```
-
-### 2. PostgreSQL + pgvector Database (Optional Local Docker)
-
-```bash
-docker compose up -d postgres
-```
-
-When connected to PostgreSQL, the FastAPI backend automatically runs `CREATE EXTENSION IF NOT EXISTS vector` if `ENABLE_PGVECTOR=true` and falls back cleanly when `pgvector` is unavailable.
-
-### 3. Backend Development Server (FastAPI — Port 8000)
-
-```bash
+### 2. Run Backend (Port 8000)
+```powershell
 cd backend
-python3 -m venv .venv
-source .venv/bin/activate
 pip install -r requirements.txt
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+$env:DATABASE_URL="sqlite:///./ai_detective_local.db"
+$env:ENABLE_PGVECTOR="false"
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Verify API and database connectivity:
-
-```bash
-curl http://localhost:8000/api/health
-```
-
-Run backend tests:
-
-```bash
-cd backend
-pytest
-```
-
-### 4. Frontend & Preview Development Server
-
-#### Option A: Root Preview Server (Port 3000 — Vite + Express Proxy + Gemini Routes)
-
-```bash
+### 3. Run Frontend & Proxy (Port 3000)
+```powershell
 npm install
+$env:BACKEND_API_URL="http://127.0.0.1:8000"
 npm run dev
 ```
 
-Verify preview server health:
+Open **http://localhost:3000** (UI) or **http://127.0.0.1:8000/docs** (FastAPI OpenAPI Swagger UI).
 
-```bash
-curl http://localhost:3000/api/health
-```
+## Testing & AI Evaluation
 
-#### Option B: Standalone Frontend Dev Server (Port 5173 — Proxies `/api` to FastAPI)
+- **Backend Tests (Unit, Integration, Security, Evaluation):**
+  ```powershell
+  cd backend
+  $env:DATABASE_URL="sqlite:///:memory:"
+  python -m pytest -v
+  ```
+- **Standalone 3-Case Mystery Benchmark:**
+  ```powershell
+  cd backend
+  $env:DATABASE_URL="sqlite:///:memory:"
+  python -m app.evaluation.runner
+  ```
+- **Frontend Checks:**
+  ```powershell
+  npm run lint
+  npm test
+  npm run build
+  ```
 
-```bash
-cd frontend
-npm install
-npm run dev
-```
+## Documentation & Deployment
 
-Run frontend tests and type checks:
-
-```bash
-npm test
-npm run lint
-npm run build
-```
-
-## GitHub Workflow & Security Hygiene
-
-- `main` holds verified baseline releases; `develop` is configured for active feature development.
-- `.gitignore` excludes all `.env` files, API keys, private certificates, database dumps, and `case_data/uploads/*`.
-- CORS enforces explicit origin allowlists via `CORS_ORIGINS` (wildcards are rejected).
-- All database access uses parameterized SQLAlchemy ORM queries and sanitized error responses.
+- [System Design](file:///d:/Detective-AI/docs/SYSTEM_DESIGN.md)
+- [Workflow Diagrams](file:///d:/Detective-AI/docs/WORKFLOW_DIAGRAM.md)
+- [Database Design](file:///d:/Detective-AI/docs/DATABASE_DESIGN.md)
+- [API Documentation](file:///d:/Detective-AI/docs/API_DOCUMENTATION.md)
+- [Deployment Guide (Docker & PostgreSQL + pgvector)](file:///d:/Detective-AI/docs/DEPLOYMENT.md)

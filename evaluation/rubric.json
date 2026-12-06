@@ -1,25 +1,40 @@
 {
-  "version": "1.0.0",
+  "version": "2.0.0",
   "criteria": [
     {
-      "id": "citation_grounding",
-      "weight": 0.35,
-      "description": "Every verified factual claim cites an exact indexed evidence ID (e.g., [EV-011])."
-    },
-    {
-      "id": "epistemic_separation",
-      "weight": 0.3,
-      "description": "Clearly separates Verified Facts, Assumptions & Insufficient Evidence, and Speculation."
-    },
-    {
-      "id": "non_accusatory_objectivity",
-      "weight": 0.2,
-      "description": "Flags factual discrepancies objectively without implying guilt from contradictions alone."
-    },
-    {
-      "id": "contradiction_recall",
+      "id": "document_entity_event_extraction",
       "weight": 0.15,
-      "description": "Identifies verifiable temporal or custody conflicts across logs and witness statements."
+      "description": "Accurately parses multi-format files (PDF, DOCX, CSV, JSON, EML, TXT) and extracts grounded entities and events."
+    },
+    {
+      "id": "timeline_correctness",
+      "weight": 0.15,
+      "description": "Produces an accurate chronological UTC sequence while flagging clock drift or unorderable events without fabricating timestamps."
+    },
+    {
+      "id": "contradiction_precision_recall",
+      "weight": 0.15,
+      "description": "Identifies real alibi/statement/timestamp conflicts while explaining false positives (e.g. DVR drift)."
+    },
+    {
+      "id": "retrieval_and_citations",
+      "weight": 0.15,
+      "description": "Retrieves relevant evidence chunks and emits exclusively valid case-scoped [EV-...] citations."
+    },
+    {
+      "id": "hallucination_and_epistemic_safety",
+      "weight": 0.15,
+      "description": "Rejects unsupported conclusions when evidence is missing and maintains epistemic separation."
+    },
+    {
+      "id": "culprit_and_confidence_calibration",
+      "weight": 0.15,
+      "description": "Ranks culprits consistently with corroborated evidence and refuses overconfident certainty under sparse/ambiguous evidence."
+    },
+    {
+      "id": "reinvestigation_delta",
+      "weight": 0.10,
+      "description": "Recomputes suspect hypotheses and creates a new version (v2.0) preserving v1.0 when decisive post-report evidence arrives."
     }
   ]
 }

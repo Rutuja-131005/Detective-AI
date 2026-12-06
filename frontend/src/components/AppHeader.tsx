@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
+import type { WorkspaceDataMode } from '../hooks/useInvestigationWorkspace';
+import type { AuthUser } from '../types/api';
 import type { AuditEntry, InvestigationCase, ScreenId } from '../types/investigation';
 
 interface AppHeaderProps {
   activeScreen: ScreenId;
   onNavigate: (screen: ScreenId, options?: { caseId?: string; evidenceId?: string }) => void;
   cases: InvestigationCase[];
-  activeCase: InvestigationCase;
+  activeCase: InvestigationCase | null;
   onSelectCase: (caseId: string) => void;
   totalContradictions: number;
   globalSearch: string;
@@ -20,6 +22,11 @@ interface AppHeaderProps {
   onPrintReport: () => void;
   isDark: boolean;
   onToggleTheme: () => void;
+  user: AuthUser | null;
+  dataMode: WorkspaceDataMode;
+  onOpenAuth: () => void;
+  onLogout: () => void;
+  onExitDemoMode: () => void;
 }
 
 const NAV_ITEMS: Array<{ id: ScreenId; label: string }> = [
@@ -54,6 +61,11 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   onPrintReport,
   isDark,
   onToggleTheme,
+  user,
+  dataMode,
+  onOpenAuth,
+  onLogout,
+  onExitDemoMode,
 }) => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -63,6 +75,15 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
     if (itemId === 'evidence-explorer' && activeScreen === 'evidence-upload') return true;
     return activeScreen === itemId;
   };
+
+  const initials = user
+    ? user.full_name
+        .split(' ')
+        .map((n) => n[0])
+        .join('')
+        .slice(0, 2)
+        .toUpperCase()
+    : 'AI';
 
   return (
     <>
@@ -94,7 +115,19 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               </span>
             </button>
 
-            {activeScreen === 'dashboard' && (
+            {dataMode === 'demo' && (
+              <button
+                type="button"
+                onClick={onExitDemoMode}
+                title="Click to return to live FastAPI backend mode"
+                className="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm bg-warning-container border border-warning/40 text-on-warning-container font-mono text-mono-sm whitespace-nowrap shrink-0"
+              >
+                <span>OFFLINE DEMO</span>
+                <span className="underline">Exit</span>
+              </button>
+            )}
+
+            {activeScreen === 'dashboard' && activeCase && (
               <>
                 <span className="hidden sm:inline-block text-light-outline-variant dark:text-dark-outline-variant">
                   /
@@ -110,7 +143,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               </>
             )}
 
-            {activeScreen === 'case-details' && (
+            {activeScreen === 'case-details' && activeCase && (
               <>
                 <span className="text-light-outline-variant dark:text-dark-outline-variant">/</span>
                 <span className="font-mono text-mono-sm text-light-primary dark:text-dark-primary whitespace-nowrap">
@@ -174,54 +207,53 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                         </button>
                       </div>
                       <div className="divide-y divide-light-outline-variant dark:divide-dark-outline-variant max-h-64 overflow-y-auto">
-                        {auditStream.slice(0, 5).map((item) => (
-                          <button
-                            key={item.id}
-                            type="button"
-                            onClick={() => {
-                              setNotifOpen(false);
-                              onSelectCase(item.caseId);
-                              onNavigate('case-details', { caseId: item.caseId });
-                            }}
-                            className="w-full text-left p-3 hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
-                          >
-                            <p className="font-body text-body-sm">{item.message}</p>
-                            <p className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">
-                              {item.meta}
-                            </p>
-                          </button>
-                        ))}
+                        {auditStream.length === 0 ? (
+                          <p className="p-3 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                            No recent audit notifications.
+                          </p>
+                        ) : (
+                          auditStream.slice(0, 5).map((item) => (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={() => {
+                                setNotifOpen(false);
+                                onSelectCase(item.caseId);
+                                onNavigate('case-details', { caseId: item.caseId });
+                              }}
+                              className="w-full text-left p-3 hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
+                            >
+                              <p className="font-body text-body-sm">{item.message}</p>
+                              <p className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">
+                                {item.meta}
+                              </p>
+                            </button>
+                          ))
+                        )}
                       </div>
                     </div>
                   )}
                 </div>
 
-                <div className="hidden sm:flex items-center gap-2 pl-2 border-l border-light-outline-variant dark:border-dark-outline-variant">
-                  <div className="w-6 h-6 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container flex items-center justify-center font-label text-label-sm">
-                    EV
-                  </div>
-                  <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
-                    Dr. E. Vance
-                  </span>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    onNavigate('cases');
-                    onOpenNewCase();
-                  }}
-                  className="inline-flex items-center gap-1 px-3 py-1 rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md whitespace-nowrap shrink-0"
-                >
-                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                    add
-                  </span>
-                  <span className="hidden sm:inline">New Case</span>
-                </button>
+                {(user || dataMode === 'demo') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onNavigate('cases');
+                      onOpenNewCase();
+                    }}
+                    className="inline-flex items-center gap-1 px-3 py-1 rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md whitespace-nowrap shrink-0"
+                  >
+                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                      add
+                    </span>
+                    <span className="hidden sm:inline">New Case</span>
+                  </button>
+                )}
               </>
             )}
 
-            {activeScreen === 'cases' && (
+            {activeScreen === 'cases' && (user || dataMode === 'demo') && (
               <button
                 type="button"
                 onClick={onOpenNewCase}
@@ -234,7 +266,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               </button>
             )}
 
-            {activeScreen === 'case-details' && (
+            {activeScreen === 'case-details' && activeCase && (
               <>
                 <button
                   type="button"
@@ -253,20 +285,22 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               </>
             )}
 
-            {(activeScreen === 'evidence-upload' || activeScreen === 'timeline') && (
-              <select
-                aria-label="Active case"
-                value={activeCase.id}
-                onChange={(e) => onSelectCase(e.target.value)}
-                className="px-2.5 py-1 rounded-sm bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-body-sm text-light-on-surface dark:text-dark-on-surface"
-              >
-                {cases.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.id}: {c.title}
-                  </option>
-                ))}
-              </select>
-            )}
+            {(activeScreen === 'evidence-upload' || activeScreen === 'timeline') &&
+              cases.length > 0 &&
+              activeCase && (
+                <select
+                  aria-label="Active case"
+                  value={activeCase.id}
+                  onChange={(e) => onSelectCase(e.target.value)}
+                  className="px-2.5 py-1 rounded-sm bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-body-sm text-light-on-surface dark:text-dark-on-surface"
+                >
+                  {cases.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.id}: {c.title}
+                    </option>
+                  ))}
+                </select>
+              )}
 
             {activeScreen === 'evidence-explorer' && (
               <>
@@ -326,7 +360,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               </span>
             )}
 
-            {activeScreen === 'chat' && (
+            {activeScreen === 'chat' && activeCase && (
               <span className="font-mono text-mono-sm text-light-primary dark:text-dark-primary whitespace-nowrap">
                 {activeCase.id} · {activeCase.docsCount} Docs Indexed
               </span>
@@ -358,7 +392,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               </div>
             )}
 
-            {activeScreen === 'reinvestigation' && (
+            {activeScreen === 'reinvestigation' && activeCase && (
               <button
                 type="button"
                 onClick={() => onNavigate('reports')}
@@ -366,6 +400,18 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               >
                 View Report {activeCase.report.version}
               </button>
+            )}
+
+            {/* Active Investigator Badge (Auth disabled for direct workspace access) */}
+            {user && (
+              <div className="hidden sm:flex items-center gap-2 pl-2 border-l border-light-outline-variant dark:border-dark-outline-variant">
+                <div className="w-6 h-6 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container flex items-center justify-center font-label text-label-sm">
+                  {initials}
+                </div>
+                <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
+                  {user.full_name}
+                </span>
+              </div>
             )}
 
             <button

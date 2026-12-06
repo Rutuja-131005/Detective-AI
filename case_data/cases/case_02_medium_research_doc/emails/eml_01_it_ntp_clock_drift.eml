@@ -1,0 +1,7 @@
+From: netops@meridianlabs.com
+To: compliance@meridianlabs.com
+Date: Thu, 22 Oct 2026 07:30:00 +0000
+Subject: NOTICE: CCTV DVR Node CAM-4F Clock Offset (+60 Minutes Drift)
+Message-ID: <netops-20261022-04@meridianlabs.com>
+
+Automated audit flags that legacy DVR Node CAM-4F (Vault 4F Corridor) failed to adjust after regional timezone table patch and ran EXACTLY +60 minutes ahead of UTC on October 21. Any video overlay reading 19:45 on CAM-4F corresponds to actual event time 18:45 UTC. Electronic badge readers and Print Server PRT-4F are NTP-locked to UTC.

@@ -1,11 +1,18 @@
 from collections.abc import Generator
 from typing import Any, Dict
 
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import get_settings
+
+
+def _enable_sqlite_foreign_keys(dbapi_connection: Any, _connection_record: Any) -> None:
+    """Ensure SQLite connections enforce foreign key constraints."""
+    cursor = dbapi_connection.cursor()
+    cursor.execute("PRAGMA foreign_keys=ON")
+    cursor.close()
 
 
 def build_engine(database_url: str | None = None) -> Engine:
@@ -20,11 +27,15 @@ def build_engine(database_url: str | None = None) -> Engine:
 
     if url.startswith("sqlite"):
         engine_kwargs["connect_args"] = {"check_same_thread": False}
+        engine_kwargs["execution_options"] = {"schema_translate_map": {"evaluation": None}}
     else:
         engine_kwargs["pool_size"] = settings.db_pool_size
         engine_kwargs["max_overflow"] = settings.db_max_overflow
 
-    return create_engine(url, **engine_kwargs)
+    created_engine = create_engine(url, **engine_kwargs)
+    if url.startswith("sqlite"):
+        event.listen(created_engine, "connect", _enable_sqlite_foreign_keys)
+    return created_engine
 
 
 engine: Engine = build_engine()

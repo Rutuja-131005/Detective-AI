@@ -1,37 +1,105 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import type { WorkspaceDataMode } from '../hooks/useInvestigationWorkspace';
+import { backendApi } from '../services/backendApi';
 import { investigationApi } from '../services/investigationApi';
+import type { ToastNotice } from '../types/api';
 import type { ChatTurn, InvestigationCase, ScreenId } from '../types/investigation';
+import { EmptyStatePanel, ErrorBanner, PendingAnalysisBadge } from './StatusFeedback';
 
 interface InvestigationChatViewProps {
   activeCase: InvestigationCase;
+  dataMode?: WorkspaceDataMode;
   onAddChatTurns: (userTurn: ChatTurn, assistantTurn: ChatTurn) => void;
+  onNotify?: (notice: Omit<ToastNotice, 'id'>) => void;
   onNavigate: (screen: ScreenId, options?: { evidenceId?: string }) => void;
 }
 
 export const InvestigationChatView: React.FC<InvestigationChatViewProps> = ({
   activeCase,
+  dataMode = 'live',
   onAddChatTurns,
+  onNotify,
   onNavigate,
 }) => {
   const [question, setQuestion] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [turns, setTurns] = useState<ChatTurn[]>(activeCase.chatHistory);
+
+  useEffect(() => {
+    if (dataMode === 'demo') {
+      setTurns(activeCase.chatHistory);
+      return;
+    }
+
+    let cancelled = false;
+    backendApi
+      .listInvestigations(activeCase.id, { page: 1, page_size: 10 })
+      .then(async (res) => {
+        if (cancelled) return;
+        const activeSession = res.items[0];
+        if (!activeSession) {
+          setSessionId(null);
+          setTurns([]);
+          return;
+        }
+        setSessionId(activeSession.id);
+        const ansRes = await backendApi.getInvestigationAnswers(activeCase.id, activeSession.id, {
+          page: 1,
+          page_size: 50,
+        });
+        if (cancelled) return;
+        const mappedTurns: ChatTurn[] = [];
+        ansRes.items.forEach((qa) => {
+          mappedTurns.push({
+            id: `${qa.id}-U`,
+            role: 'user',
+            author: 'Investigator',
+            question: qa.question_text,
+            timestamp: qa.created_at,
+          });
+          mappedTurns.push({
+            id: `${qa.id}-A`,
+            role: 'assistant',
+            author: qa.answer_status === 'PENDING_AI_ENGINE' ? 'AI Engine (Pending)' : 'AI Detective (Grounded RAG)',
+            verifiedFacts:
+              [qa.verified_observations, qa.extracted_claims_summary].filter(Boolean).join('\n\n') ||
+              `Status: ${qa.answer_status}. Question recorded; waiting for real AI investigation engine synthesis.`,
+            assumptionsAndGaps:
+              [qa.assumptions, qa.hypotheses].filter(Boolean).join('\n\n') ||
+              'Pending AI engine epistemic analysis.',
+            speculation: qa.speculation || 'None generated.',
+            citedIds: qa.cited_evidence_ids || [],
+            timestamp: qa.created_at,
+          });
+        });
+        setTurns(mappedTurns);
+      })
+      .catch(() => {
+        if (!cancelled) setTurns([]);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeCase.id, activeCase.chatHistory, dataMode]);
 
   const retrievedSources = useMemo(() => {
     const ids = new Set<string>();
-    activeCase.chatHistory.forEach((turn) => {
+    turns.forEach((turn) => {
       turn.citedIds?.forEach((id) => ids.add(id));
     });
     const list = Array.from(ids)
       .map((id) => activeCase.evidence.find((e) => e.id === id))
       .filter((doc): doc is NonNullable<typeof doc> => Boolean(doc));
     return list.length > 0 ? list : activeCase.evidence.slice(0, 2);
-  }, [activeCase.chatHistory, activeCase.evidence]);
+  }, [turns, activeCase.evidence]);
 
   const renderTextWithCitations = (text: string) => {
-    const parts = text.split(/(\[EV-\d+\])/g);
+    const parts = text.split(/(\[EV-[A-Za-z0-9_-]+\])/g);
     return parts.map((part, idx) => {
-      const match = part.match(/^\[(EV-\d+)\]$/);
+      const match = part.match(/^\[(EV-[A-Za-z0-9_-]+)\]$/);
       if (match) {
         const evId = match[1];
         return (
@@ -58,6 +126,56 @@ export const InvestigationChatView: React.FC<InvestigationChatViewProps> = ({
     setErrorMsg(null);
 
     try {
+      if (dataMode === 'live') {
+        let targetSessionId = sessionId;
+        if (!targetSessionId) {
+          const started = await backendApi.startInvestigation(activeCase.id, {
+            title: `${activeCase.id} Interactive Inquiry`,
+            session_type: 'Interactive_QA',
+          });
+          targetSessionId = started.id;
+          setSessionId(targetSessionId);
+        }
+        const submitted = await backendApi.submitQuestion(activeCase.id, targetSessionId, trimmed);
+        const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const userTurn: ChatTurn = {
+          id: `${submitted.qa.id}-U`,
+          role: 'user',
+          author: 'Investigator',
+          question: trimmed,
+          timestamp: now,
+        };
+        const assistantTurn: ChatTurn = {
+          id: `${submitted.qa.id}-A`,
+          role: 'assistant',
+          author:
+            submitted.answer_status === 'COMPLETED' || submitted.answer_status === 'INSUFFICIENT_EVIDENCE'
+              ? 'AI Detective (Grounded RAG)'
+              : 'AI Engine (Pending)',
+          verifiedFacts:
+            [submitted.qa.verified_observations, submitted.qa.extracted_claims_summary]
+              .filter(Boolean)
+              .join('\n\n') ||
+            `Status: ${submitted.answer_status}. ${submitted.message}`,
+          assumptionsAndGaps:
+            [submitted.qa.assumptions, submitted.qa.hypotheses]
+              .filter(Boolean)
+              .join('\n\n') || 'Pending real AI investigation engine execution.',
+          speculation: submitted.qa.speculation || 'None generated.',
+          citedIds: submitted.qa.cited_evidence_ids || [],
+          timestamp: now,
+        };
+        setTurns((prev) => [...prev, userTurn, assistantTurn]);
+        onAddChatTurns(userTurn, assistantTurn);
+        setQuestion('');
+        onNotify?.({
+          tone: 'info',
+          title: 'Question Submitted',
+          message: `Recorded in session ${targetSessionId} (${submitted.ai_engine_status}).`,
+        });
+        return;
+      }
+
       const data = await investigationApi.askInvestigationChat(activeCase, trimmed);
 
       const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -92,7 +210,19 @@ export const InvestigationChatView: React.FC<InvestigationChatViewProps> = ({
   return (
     <main className="flex-1 p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg max-w-7xl w-full mx-auto items-start">
       <section aria-label="Investigation conversation" className="lg:col-span-8 flex flex-col gap-gutter-md">
-        {activeCase.chatHistory.map((turn) =>
+        <div className="flex items-center justify-between">
+          <h1 className="font-headline text-headline-md">Investigation Inquiry</h1>
+          {dataMode === 'live' && <PendingAnalysisBadge label="Engine: PENDING_AI_ENGINE" />}
+        </div>
+
+        {turns.length === 0 ? (
+          <EmptyStatePanel
+            icon="forum"
+            title="No Questions Submitted Yet"
+            description={`Submit an evidence-grounded question about ${activeCase.id} below.`}
+          />
+        ) : (
+          turns.map((turn) =>
           turn.role === 'user' ? (
             <div
               key={turn.id}
@@ -146,14 +276,10 @@ export const InvestigationChatView: React.FC<InvestigationChatViewProps> = ({
                 </p>
               </div>
             </article>
-          )
+          ))
         )}
 
-        {errorMsg && (
-          <div className="p-3 rounded-sm bg-contradiction-container/40 border border-contradiction text-on-contradiction-container font-body text-body-sm">
-            {errorMsg}
-          </div>
-        )}
+        {errorMsg && <ErrorBanner message={errorMsg} onDismiss={() => setErrorMsg(null)} />}
 
         <form onSubmit={handleSubmit} className="flex gap-gutter-sm">
           <input

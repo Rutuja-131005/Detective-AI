@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import type { ConnectionNode, InvestigationCase, ScreenId } from '../types/investigation';
+import { EmptyStatePanel } from './StatusFeedback';
 
 interface EvidenceConnectionsViewProps {
   activeCase: InvestigationCase;
@@ -59,7 +60,17 @@ export const EvidenceConnectionsView: React.FC<EvidenceConnectionsViewProps> = (
         </div>
 
         <div className="rounded-sm bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-5 flex flex-col gap-gutter-lg">
-          {/* Tier 1: Actors / Suspects */}
+          {activeCase.connections.length === 0 ? (
+            <EmptyStatePanel
+              icon="hub"
+              title="No Entity Connections Extracted Yet"
+              description="Upload evidence and run the investigation orchestrator to construct actor, event, and document connections."
+              actionLabel="Upload Evidence"
+              onAction={() => onNavigate('evidence-upload')}
+            />
+          ) : (
+            <>
+              {/* Tier 1: Actors / Suspects */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm">
             {actorNodes.map((node) => {
               const isSelected = selectedNode?.id === node.id;
@@ -130,6 +141,8 @@ export const EvidenceConnectionsView: React.FC<EvidenceConnectionsViewProps> = (
               );
             })}
           </div>
+            </>
+          )}
         </div>
       </section>
 
