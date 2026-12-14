@@ -464,3 +464,67 @@ export interface ToastNotice {
   title: string;
   message: string;
 }
+
+export interface BackendAgentToolCallRecord {
+  step_index: number;
+  agent_role: string;
+  tool_name: string;
+  arguments: Record<string, unknown>;
+  status: string;
+  latency_ms: number;
+  estimated_tokens: number;
+  evidence_ids: string[];
+  summary: string;
+}
+
+export interface BackendCriticVerificationResult {
+  passed: boolean;
+  iterations_used: number;
+  verified_citations: string[];
+  rejected_citations: string[];
+  prompt_injection_detected: boolean;
+  injection_findings: string[];
+  epistemic_checks_passed: boolean;
+  downgraded_to_inconclusive: boolean;
+  critique_notes: string[];
+}
+
+export interface BackendAgentStepLog {
+  agent_role: string;
+  action: string;
+  input_summary: string;
+  output_summary: string;
+  evidence_ids: string[];
+  status: string;
+  latency_ms: number;
+}
+
+export interface BackendAgentRunResponse {
+  case_id: string;
+  session_id: string;
+  version_label: string;
+  status: 'COMPLETED' | 'INCONCLUSIVE' | string;
+  most_likely_suspect: string | null;
+  confidence_label: string;
+  epistemic_summary: string;
+  verified_facts: string[];
+  hypotheses: string[];
+  uncertainties: string[];
+  citations: Array<{
+    evidence_id: string;
+    claim_id?: string | null;
+    file_name: string;
+    source_location: string;
+    quoted_excerpt: string;
+    citation_section: string;
+  }>;
+  rejected_citations: string[];
+  prompt_injection_blocked: boolean;
+  tool_calls: BackendAgentToolCallRecord[];
+  critic_result: BackendCriticVerificationResult;
+  agent_steps: BackendAgentStepLog[];
+  total_latency_ms: number;
+  total_estimated_tokens: number;
+  estimated_cost_usd: number;
+  reasoning_step_count: number;
+}

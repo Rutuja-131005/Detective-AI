@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import type { WorkspaceDataMode } from '../hooks/useInvestigationWorkspace';
 import { backendApi } from '../services/backendApi';
-import type { ToastNotice } from '../types/api';
+import type { BackendAgentRunResponse, ToastNotice } from '../types/api';
 import type {
   EvidenceDoc,
   InvestigationCase,
@@ -47,6 +47,15 @@ export const EvidenceUploadView: React.FC<EvidenceUploadViewProps> = ({
   const [sourceCategory, setSourceCategory] = useState('Document');
   const [suspectName, setSuspectName] = useState('Unidentified');
   const [locationName, setLocationName] = useState('Unspecified');
+  const [analysisQuestion, setAnalysisQuestion] = useState('');
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [analysisOutput, setAnalysisOutput] = useState<BackendAgentRunResponse | null>(null);
+  const [compiledReportId, setCompiledReportId] = useState<string | null>(null);
+  const [pipelineMetrics, setPipelineMetrics] = useState<{
+    timelineEvents: number;
+    contradictionsFound: number;
+    reportVersion?: string | null;
+  } | null>(null);
 
   const validateFile = (file: File): string | null => {
     const idx = file.name.lastIndexOf('.');
@@ -287,20 +296,117 @@ export const EvidenceUploadView: React.FC<EvidenceUploadViewProps> = ({
         />
       </section>
 
+      <section
+        aria-label="Investigation execution and output"
+        className="p-4 rounded-sm bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex flex-col sm:flex-row items-stretch sm:items-center gap-3"
+      >
+        <input
+          type="text"
+          value={analysisQuestion}
+          onChange={(e) => setAnalysisQuestion(e.target.value)}
+          placeholder="Optional focus question (e.g., Who entered after 16:00 and what contradicts their alibi?)"
+          aria-label="Investigation Focus Question"
+          className="flex-1 px-3 py-1.5 rounded-sm bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-body-sm"
+        />
+        <button
+          type="button"
+          disabled={isProcessing || isAnalyzing}
+          onClick={() => {
+            void (async () => {
+              setErrorMsg(null);
+              if (pendingFilesRef.current.size > 0) {
+                await processQueue();
+              }
+              if (dataMode === 'demo') {
+                onNavigate('reports');
+                return;
+              }
+              setIsAnalyzing(true);
+              try {
+                let repId: string | null = null;
+                let repVer: string | null = null;
+                let tlCount = activeCase.timelineCount;
+                let ctrCount = activeCase.conflictsCount;
+
+                if (typeof backendApi.runFullInvestigation === 'function') {
+                  const fullRes = await backendApi.runFullInvestigation(activeCase.id, {
+                    title: `${activeCase.title} — AI Investigation`,
+                    report_title: `${activeCase.title} — Final Report`,
+                    use_semantic_contradictions: true,
+                    generate_report: true,
+                  });
+                  repId = fullRes.report_id || null;
+                  repVer = fullRes.investigation_version_label || null;
+                  tlCount = fullRes.timeline_events_count;
+                  ctrCount = fullRes.contradictions_flagged;
+                }
+
+                const agentRes = await backendApi.runAgentInvestigation(activeCase.id, {
+                  question: analysisQuestion.trim() || undefined,
+                  max_iterations: 2,
+                  include_timeline: true,
+                  include_contradictions: true,
+                  include_connections: true,
+                  include_suspects: true,
+                });
+                setAnalysisOutput(agentRes);
+                setCompiledReportId(repId);
+                setPipelineMetrics({
+                  timelineEvents: tlCount,
+                  contradictionsFound: ctrCount,
+                  reportVersion: repVer,
+                });
+                setStatusNote(
+                  `Investigation complete (${agentRes.status}). Candidate: ${agentRes.most_likely_suspect || 'Inconclusive'} (${agentRes.confidence_label}).`
+                );
+                await onRefreshCase?.(activeCase.id);
+                onNotify?.({
+                  tone: 'success',
+                  title: 'Investigation Output Ready',
+                  message: `Analyzed documents with ${agentRes.citations.length} verified citation(s).`,
+                });
+              } catch (err) {
+                const msg = err instanceof Error ? err.message : 'Unable to complete AI investigation.';
+                setErrorMsg(msg);
+                onNotify?.({ tone: 'error', title: 'Investigation Failed', message: msg });
+              } finally {
+                setIsAnalyzing(false);
+              }
+            })();
+          }}
+          className="px-4 py-1.5 rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md hover:opacity-90 disabled:opacity-60 whitespace-nowrap"
+        >
+          {isAnalyzing ? 'Analyzing Evidence...' : 'Run AI Investigation & Get Output'}
+        </button>
+      </section>
+
       {errorMsg && <ErrorBanner message={errorMsg} onDismiss={() => setErrorMsg(null)} />}
       {statusNote && (
         <div className="p-3 rounded-sm bg-verified-container/40 border border-verified text-on-verified-container font-body text-body-sm flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span>{statusNote}</span>
-            <PendingAnalysisBadge label="AI Extraction: PENDING_AI_ENGINE" />
+            {statusNote.includes('PENDING_AI_ENGINE') ? (
+              <PendingAnalysisBadge label="AI Extraction: PENDING_AI_ENGINE" />
+            ) : (
+              <span className="font-mono text-mono-sm text-verified">Evidence Indexed</span>
+            )}
           </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('evidence-explorer')}
-            className="font-label text-label-sm underline whitespace-nowrap"
-          >
-            View in Explorer
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => onNavigate('evidence-explorer')}
+              className="font-label text-label-sm underline whitespace-nowrap"
+            >
+              View in Explorer
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('reports')}
+              className="font-label text-label-sm underline whitespace-nowrap"
+            >
+              Open Final Report
+            </button>
+          </div>
         </div>
       )}
 
@@ -410,6 +516,141 @@ export const EvidenceUploadView: React.FC<EvidenceUploadViewProps> = ({
               ))}
             </tbody>
           </table>
+        </section>
+      )}
+
+      {analysisOutput && (
+        <section
+          aria-label="Investigation output summary"
+          className="p-5 rounded-sm bg-light-surface-container-low dark:bg-dark-surface-container-low border border-verified flex flex-col gap-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <span className="font-mono text-mono-sm text-verified block">
+                INVESTIGATION OUTPUT · {analysisOutput.session_id} · {analysisOutput.status}
+              </span>
+              <h2 className="font-headline text-headline-md mt-0.5">
+                Primary Finding: {analysisOutput.most_likely_suspect || 'Inconclusive'} ({analysisOutput.confidence_label})
+              </h2>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {compiledReportId && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void backendApi.exportReportPdf(activeCase.id, compiledReportId).then((blob) => {
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = `${compiledReportId}_${pipelineMetrics?.reportVersion || 'v1.0'}.pdf`;
+                        a.click();
+                        URL.revokeObjectURL(url);
+                      });
+                    }}
+                    className="px-3 py-1 rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm"
+                  >
+                    Download Output (PDF)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void backendApi.exportReportMarkdown(activeCase.id, compiledReportId).then((blob) => {
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = `${compiledReportId}_${pipelineMetrics?.reportVersion || 'v1.0'}.md`;
+                        a.click();
+                        URL.revokeObjectURL(url);
+                      });
+                    }}
+                    className="px-3 py-1 rounded-sm border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:border-cyan-accent"
+                  >
+                    Download Output (Markdown)
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={() => onNavigate('reports')}
+                className="px-3 py-1 rounded-sm border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:border-cyan-accent"
+              >
+                View Full Report
+              </button>
+            </div>
+          </div>
+
+          <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            {analysisOutput.epistemic_summary}
+          </p>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-sm">
+            <div className="p-3 rounded-sm bg-light-surface-container dark:bg-dark-surface-container border-l-2 border-verified">
+              <span className="font-label text-label-sm text-verified block mb-1">
+                Verified Observations ({analysisOutput.verified_facts.length})
+              </span>
+              <ul className="font-body text-body-sm flex flex-col gap-1">
+                {(analysisOutput.verified_facts.length > 0
+                  ? analysisOutput.verified_facts.slice(0, 4)
+                  : ['No verified observations extracted yet.']
+                ).map((item, idx) => (
+                  <li key={idx}>• {item}</li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="p-3 rounded-sm bg-light-surface-container dark:bg-dark-surface-container border-l-2 border-cyan-accent">
+              <span className="font-label text-label-sm block mb-1">
+                Hypotheses &amp; Conflicts ({analysisOutput.hypotheses.length})
+              </span>
+              <ul className="font-body text-body-sm flex flex-col gap-1">
+                {(analysisOutput.hypotheses.length > 0
+                  ? analysisOutput.hypotheses.slice(0, 4)
+                  : ['No active hypotheses generated.']
+                ).map((item, idx) => (
+                  <li key={idx}>• {item}</li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="p-3 rounded-sm bg-light-surface-container dark:bg-dark-surface-container border-l-2 border-warning">
+              <span className="font-label text-label-sm text-warning block mb-1">
+                Uncertainties &amp; Critic Guard ({analysisOutput.uncertainties.length})
+              </span>
+              <ul className="font-body text-body-sm flex flex-col gap-1">
+                {analysisOutput.uncertainties.slice(0, 3).map((item, idx) => (
+                  <li key={idx}>• {item}</li>
+                ))}
+                <li>
+                  • Critic Verifier: {analysisOutput.critic_result.passed ? 'Passed' : 'Flagged'} · Prompt Injections Blocked:{' '}
+                  {analysisOutput.prompt_injection_blocked ? 'Yes' : 'None Detected'}
+                </li>
+                {pipelineMetrics && (
+                  <li>
+                    • Timeline: {pipelineMetrics.timelineEvents} events · Contradictions: {pipelineMetrics.contradictionsFound}
+                  </li>
+                )}
+              </ul>
+            </div>
+          </div>
+
+          {analysisOutput.citations.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                Verified Citations:
+              </span>
+              {analysisOutput.citations.slice(0, 8).map((cite, idx) => (
+                <button
+                  key={`${cite.evidence_id}-${idx}`}
+                  type="button"
+                  onClick={() => onNavigate('evidence-explorer', { evidenceId: cite.evidence_id })}
+                  className="px-2 py-0.5 rounded-sm bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-mono text-mono-sm text-light-primary dark:text-dark-primary hover:border-cyan-accent"
+                >
+                  [{cite.evidence_id}] {cite.file_name}
+                </button>
+              ))}
+            </div>
+          )}
         </section>
       )}
 

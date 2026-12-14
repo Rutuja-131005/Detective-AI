@@ -15,6 +15,7 @@ import type {
   BackendEvidenceContent,
   BackendEvidenceProcessingResult,
   BackendEvidenceUploadBatch,
+  BackendAgentRunResponse,
   BackendFullInvestigationRun,
   BackendInvestigationAnswer,
   BackendInvestigationSession,
@@ -583,6 +584,24 @@ export const backendApi = {
     const { data } = await apiClient.post<BackendFullInvestigationRun>(
       `/cases/${encodeURIComponent(caseId)}/investigations/run`,
       payload || {}
+    );
+    return data;
+  },
+
+  async runAgentInvestigation(
+    caseId: string,
+    payload?: {
+      question?: string;
+      max_iterations?: number;
+      include_timeline?: boolean;
+      include_contradictions?: boolean;
+      include_connections?: boolean;
+      include_suspects?: boolean;
+    }
+  ): Promise<BackendAgentRunResponse> {
+    const { data } = await apiClient.post<BackendAgentRunResponse>(
+      `/cases/${encodeURIComponent(caseId)}/investigations/agent-run`,
+      payload || { max_iterations: 2 }
     );
     return data;
   },

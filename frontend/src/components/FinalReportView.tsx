@@ -169,13 +169,22 @@ export const FinalReportView: React.FC<FinalReportViewProps> = ({
               {isCompiling ? 'Compiling...' : dataMode === 'live' ? 'Compile Structured Report' : 'Re-Synthesize'}
             </button>
             {dataMode === 'live' && reportId && (
-              <button
-                type="button"
-                onClick={() => void handleExport('pdf')}
-                className="no-print px-2.5 py-1 rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm"
-              >
-                Export PDF
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => void handleExport('markdown')}
+                  className="no-print px-2.5 py-1 rounded-sm border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:border-cyan-accent"
+                >
+                  Export Markdown
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleExport('pdf')}
+                  className="no-print px-2.5 py-1 rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm"
+                >
+                  Export PDF
+                </button>
+              </>
             )}
           </div>
         </div>
