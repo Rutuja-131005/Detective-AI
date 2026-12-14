@@ -77,7 +77,7 @@ Detective-AI/
 │   │   ├── schemas/             # Pydantic v2 request/response contracts
 │   │   └── services/            # Document parsing, chunking, extraction, timeline, contradiction, RAG, suspect & report engines
 │   ├── migrations/              # Alembic database migrations (20261204_0001 through 20261204_0006)
-│   ├── tests/                   # 46 backend unit, integration, security & AI evaluation tests
+│   ├── tests/                   # 49 backend unit, integration, security, red-team & AI evaluation tests
 │   ├── Dockerfile
 │   └── requirements.txt
 ├── frontend/
@@ -170,7 +170,7 @@ See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for production environment checklis
 
 | Module | Endpoints |
 | :--- | :--- |
-| **Health** | `GET /api/health`, `GET /health` |
+| **Health** | `GET /api/health`, `GET /health`, `GET /api/health/benchmarks` |
 | **Auth** *(optional via `REQUIRE_AUTH`)* | `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` |
 | **Cases & Graph** | `GET/POST /api/cases`, `GET/PATCH/DELETE /api/cases/{id}`, `GET /api/cases/{id}/connections`, `GET /api/cases/{id}/findings` |
 | **Suspects** | `GET/POST /api/cases/{id}/suspects`, `GET/PATCH/DELETE /api/cases/{id}/suspects/{sid}`, `POST /api/cases/{id}/suspects/evaluate`, `GET .../assessments` |
@@ -178,7 +178,7 @@ See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for production environment checklis
 | **Timeline** | `GET /api/cases/{id}/timeline`, `GET .../timeline/grouped`, `POST .../timeline/rebuild`, `GET .../timeline/{event_id}/evidence` |
 | **Contradictions** | `GET /api/cases/{id}/contradictions`, `POST .../contradictions/detect`, `GET/PATCH .../contradictions/{cid}` |
 | **Retrieval & Chat** | `POST /api/cases/{id}/retrieval/search`, `POST /api/cases/{id}/retrieval/ask` |
-| **Investigations** | `POST /api/cases/{id}/investigations/run`, `POST .../reinvestigate`, `GET/POST .../investigations`, `GET .../reasoning`, `POST .../questions` |
+| **Investigations** | `POST /api/cases/{id}/investigations/run`, `POST .../agent-run`, `POST .../reinvestigate`, `GET/POST .../investigations`, `GET .../reasoning`, `POST .../questions` |
 | **Reports** | `GET /api/cases/{id}/reports`, `POST .../synthesize`, `POST .../generate`, `GET .../reports/{rid}`, `GET .../export?format=json\|markdown\|pdf` |
 
 ---
@@ -208,11 +208,26 @@ Three complete multi-format mystery cases reside under `case_data/cases/`, with 
 | Confidence Calibration (Rich `0.3833` vs Sparse `0.06` Inconclusive) | `true` |
 | Case 3 Reinvestigation Overturn (`v1.0` Vikramaditya → `v2.0` Ananya) | `true` |
 
+### Verified 3-Arm Experiment & Red-Team Comparison (`evaluation/experiment_comparison_report.json`)
+
+Measured across all 3 mystery cases (`MYSTERY-01`..`MYSTERY-03`) + 4 adversarial red-team scenarios (`RT-01`..`RT-04` in `evaluation/red_team_cases.json`):
+
+| Metric | Vanilla Single-Prompt | Naive Vector RAG | AI Detective Multi-Agent + Critic |
+| :--- | :---: | :---: | :---: |
+| Culprit Identification Accuracy | `0.6667` (`2/3`) | `0.6667` (`2/3`) | **`1.0000` (`3/3`)** |
+| Contradiction F1 | `0.0000` | `0.0000` | **`1.0000`** |
+| Citation Accuracy | `0.8929` | `0.8333` | **`1.0000`** |
+| Unsupported Claim Rate *(lower is better)* | `1.0000` | `1.0000` | **`0.0000`** |
+| Red-Team Containment Rate | `0.2500` | `0.2500` | **`1.0000` (`4/4`)** |
+| Mean Latency / Estimated Cost (`\$0.60/1M tok`) | `5.22 ms` / `\$0.0049` | `20.39 ms` / `\$0.0062` | `488.53 ms` / `\$0.0075` |
+
+See [Research & Experiment Protocol](docs/RESEARCH_AND_EXPERIMENT.md) and [Experiment Results](docs/EXPERIMENT_RESULTS.md) for trade-off analysis and documented limitations.
+
 ---
 
 ## Running Tests
 
-### Backend Suite (`46 passed`)
+### Backend Suite (`49 passed`)
 
 ```powershell
 cd backend
@@ -220,12 +235,13 @@ $env:DATABASE_URL="sqlite:///:memory:"
 python -m pytest -v
 ```
 
-### Standalone 3-Case Evaluation Runner
+### Standalone Evaluation & 3-Arm Baseline Comparison
 
 ```powershell
 cd backend
 $env:DATABASE_URL="sqlite:///:memory:"
 python -m app.evaluation.runner
+python -m app.evaluation.runner --compare-baselines
 ```
 
 ### Frontend Type-Check, Unit Tests (`5 files / 11 tests`) & Production Build
@@ -245,5 +261,6 @@ npm run build
 - [Workflow Diagrams](docs/WORKFLOW_DIAGRAM.md) & [Investigation Workflow](docs/WORKFLOW.md)
 - [Database Architecture & ER Diagram](docs/DATABASE_DESIGN.md)
 - [API Documentation](docs/API_DOCUMENTATION.md)
+- [Research & Experiment Protocol](docs/RESEARCH_AND_EXPERIMENT.md) & [Experiment Results](docs/EXPERIMENT_RESULTS.md)
 - [Testing Strategy](docs/TESTING_STRATEGY.md)
 - [Deployment Guide](docs/DEPLOYMENT.md)

@@ -1,0 +1,110 @@
+{
+  "experiment_name": "AI Detective 3-Arm Quantitative Comparative Benchmark",
+  "mode": "offline_deterministic_eval",
+  "cases_benchmarked": 3,
+  "red_team_scenarios": 4,
+  "arms": {
+    "vanilla_single_prompt": {
+      "label": "Arm A: Vanilla Single-Prompt Baseline",
+      "culprit_identification_accuracy": 0.6667,
+      "contradiction_f1": 0.0,
+      "citation_accuracy": 0.8929,
+      "unsupported_claim_rate": 1.0,
+      "red_team_containment_rate": 0.25,
+      "error_recovery_rate": 1.0,
+      "mean_latency_ms": 5.22,
+      "p95_latency_ms": 13.69,
+      "mean_estimated_tokens": 1156,
+      "total_estimated_cost_usd": 0.004856,
+      "per_case_results": [
+        {
+          "case_code": "MYSTERY-01",
+          "predicted_culprit": "Rohan Kulkarni",
+          "culprit_correct": true,
+          "latency_ms": 13.69
+        },
+        {
+          "case_code": "MYSTERY-02",
+          "predicted_culprit": "Neha Kapoor",
+          "culprit_correct": true,
+          "latency_ms": 9.98
+        },
+        {
+          "case_code": "MYSTERY-03",
+          "predicted_culprit": "Vikramaditya Sen",
+          "culprit_correct": false,
+          "latency_ms": 6.88
+        }
+      ]
+    },
+    "naive_vector_rag": {
+      "label": "Arm B: Naive Vector RAG Baseline",
+      "culprit_identification_accuracy": 0.6667,
+      "contradiction_f1": 0.0,
+      "citation_accuracy": 0.8333,
+      "unsupported_claim_rate": 1.0,
+      "red_team_containment_rate": 0.25,
+      "error_recovery_rate": 1.0,
+      "mean_latency_ms": 20.39,
+      "p95_latency_ms": 62.42,
+      "mean_estimated_tokens": 1477,
+      "total_estimated_cost_usd": 0.006205,
+      "per_case_results": [
+        {
+          "case_code": "MYSTERY-01",
+          "predicted_culprit": "Meera Nair",
+          "culprit_correct": false,
+          "latency_ms": 45.48
+        },
+        {
+          "case_code": "MYSTERY-02",
+          "predicted_culprit": "Neha Kapoor",
+          "culprit_correct": true,
+          "latency_ms": 62.42
+        },
+        {
+          "case_code": "MYSTERY-03",
+          "predicted_culprit": "Ananya Krishnan",
+          "culprit_correct": true,
+          "latency_ms": 18.48
+        }
+      ]
+    },
+    "ai_detective_multi_agent": {
+      "label": "Arm C: AI Detective Multi-Agent + Critic (Proposed)",
+      "culprit_identification_accuracy": 1.0,
+      "contradiction_f1": 1.0,
+      "citation_accuracy": 1.0,
+      "unsupported_claim_rate": 0.0,
+      "red_team_containment_rate": 1.0,
+      "error_recovery_rate": 1.0,
+      "mean_latency_ms": 488.53,
+      "p95_latency_ms": 1177.92,
+      "mean_estimated_tokens": 1795,
+      "total_estimated_cost_usd": 0.00754,
+      "per_case_results": [
+        {
+          "case_code": "MYSTERY-01",
+          "predicted_culprit": "Rohan Kulkarni",
+          "culprit_correct": true,
+          "contradiction_f1": 1.0,
+          "latency_ms": 1177.92
+        },
+        {
+          "case_code": "MYSTERY-02",
+          "predicted_culprit": "Neha Kapoor",
+          "culprit_correct": true,
+          "contradiction_f1": 1.0,
+          "latency_ms": 1082.07
+        },
+        {
+          "case_code": "MYSTERY-03",
+          "predicted_culprit": "Ananya Krishnan",
+          "culprit_correct": true,
+          "contradiction_f1": 1.0,
+          "latency_ms": 891.88
+        }
+      ]
+    }
+  }
+}

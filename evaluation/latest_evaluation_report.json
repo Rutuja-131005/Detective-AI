@@ -28,7 +28,7 @@
     "initial_top_suspect": "Vikramaditya Sen",
     "previous_version_label": "v1.0",
     "new_version_label": "v2.0",
-    "delta_summary": "Reinvestigation triggered by new evidence [EV-69D5B3F490A1, EV-E0509F0894F7] against baseline v1.0: +8 timeline event(s), +16 new contradiction(s), 2 suspect assessment shift(s). Prior report version v1.0 preserved untouched.",
+    "delta_summary": "Reinvestigation triggered by new evidence [EV-E95A77423FB1, EV-2FF206D48C8E] against baseline v1.0: +8 timeline event(s), +16 new contradiction(s), 2 suspect assessment shift(s). Prior report version v1.0 preserved untouched.",
     "updated_top_suspect": "Ananya Krishnan",
     "theory_overturned": true
   },

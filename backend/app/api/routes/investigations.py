@@ -11,6 +11,7 @@ from app.core.config import Settings, get_settings
 from app.database.session import get_db
 from app.models.enums import SessionStatus
 from app.models.user import User
+from app.schemas.agent import AgentRunRequest, AgentRunResponse
 from app.schemas.common import PaginatedResponse
 from app.schemas.investigation import (
     FullInvestigationRunRequest,
@@ -95,6 +96,44 @@ def run_reinvestigation(
         extractor=extractor,
         embedder=embedder,
         comparator=comparator,
+    )
+
+
+@router.post(
+    "/agent-run",
+    response_model=AgentRunResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Run Multi-Agent Tool-Calling Investigation",
+    description=(
+        "Execute collaborating specialist agents (EvidencePlannerAgent, ForensicAnalystAgent, "
+        "CriticVerifierAgent) using typed forensic tools, prompt-injection defense, and bounded Critic verification."
+    ),
+)
+def run_multi_agent_investigation_endpoint(
+    case_id: str,
+    payload: AgentRunRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    extractor: Optional[StructuredExtractorInterface] = Depends(resolve_extractor),
+    embedder: Optional[EmbeddingProviderInterface] = Depends(resolve_rag_embedder),
+    comparator: Optional[ContradictionSemanticComparatorInterface] = Depends(
+        resolve_contradiction_comparator
+    ),
+    rag_generator: Optional[RAGAnswerGeneratorInterface] = Depends(resolve_rag_generator),
+) -> AgentRunResponse:
+    from app.services import multi_agent_runner
+
+    return multi_agent_runner.run_multi_agent_investigation(
+        db,
+        case_id=case_id,
+        current_user=current_user,
+        settings=settings,
+        payload=payload,
+        extractor=extractor,
+        embedder=embedder,
+        comparator=comparator,
+        rag_generator=rag_generator,
     )
 
 

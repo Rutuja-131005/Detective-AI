@@ -55,7 +55,8 @@ def _norm(s: str) -> str:
 def _canonical_claim_origin_key(claim: EvidenceClaim) -> str:
     """Derive a deduplicated origin key so duplicate/forwarded copies count once."""
     doc = claim.evidence_document
-    cleaned_claim = _COPY_PREFIX_RE.sub("", _norm(claim.claim_text))
+    stripped_loc = re.sub(r"^\[(?:para|page|row|line)[^\]]*\]\s*", "", _norm(claim.claim_text), flags=re.IGNORECASE)
+    cleaned_claim = _COPY_PREFIX_RE.sub("", stripped_loc)
     # Strip boilerplate copy annotations if present
     cleaned_claim = re.sub(r"\((?:copy|duplicate|mirror|repost)[^)]*\)", "", cleaned_claim).strip()
     content_fp = hashlib.sha256(cleaned_claim.encode("utf-8")).hexdigest()[:16]
