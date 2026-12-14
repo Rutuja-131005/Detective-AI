@@ -175,6 +175,7 @@ async function startServer() {
 
   app.use('/api/auth', fastApiProxyHandler);
   app.use('/api/cases', fastApiProxyHandler);
+  app.use('/api/health/benchmarks', fastApiProxyHandler);
 
   app.use(express.json({ limit: '4mb' }));
 
